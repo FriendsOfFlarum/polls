@@ -162,15 +162,16 @@ class CreatePollTest extends TestCase
     public static function invalidPostPollProvider(): array
     {
         return [
-            'missing question' => [[], 'question'],
-            'array question'   => [['question' => ['invalid']], 'question'],
-            'array subtitle'   => [['question' => 'Choose one', 'subtitle' => ['invalid']], 'subtitle'],
+            'missing question' => [[], '/data/attributes/poll'],
+            'null question'    => [['question' => null], '/data/attributes/poll/question'],
+            'array question'   => [['question' => ['invalid']], '/data/attributes/poll/question'],
+            'array subtitle'   => [['question' => 'Choose one', 'subtitle' => ['invalid']], '/data/attributes/poll/subtitle'],
         ];
     }
 
     #[Test]
     #[DataProvider('invalidPostPollProvider')]
-    public function invalid_poll_does_not_save_its_post(array $attributes, string $invalidField): void
+    public function invalid_poll_does_not_save_its_post(array $attributes, string $expectedPointer): void
     {
         $response = $this->send(
             $this->request('POST', '/api/posts', [
@@ -196,7 +197,7 @@ class CreatePollTest extends TestCase
         $body = (string) $response->getBody();
         $this->assertSame(422, $response->getStatusCode(), $body);
         $errors = json_decode($body, true)['errors'];
-        $this->assertContains('/data/attributes/'.$invalidField, array_column(array_column($errors, 'source'), 'pointer'));
+        $this->assertSame([$expectedPointer], array_column(array_column($errors, 'source'), 'pointer'));
         $this->assertSame(1, Post::where('discussion_id', 1)->count());
         $this->assertSame(0, Poll::query()->count());
     }

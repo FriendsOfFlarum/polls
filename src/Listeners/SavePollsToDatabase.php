@@ -14,6 +14,7 @@ namespace FoF\Polls\Listeners;
 use Flarum\Foundation\ValidationException;
 use Flarum\Post\Event\Saving;
 use FoF\Polls\Commands\CreatePoll;
+use Illuminate\Validation\ValidationException as LaravelValidationException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class SavePollsToDatabase
@@ -57,17 +58,38 @@ class SavePollsToDatabase
 
         $attributes = (array) $pollData;
 
-        $this->bus->dispatch(
-            new CreatePoll(
-                $event->actor,
-                $event->post,
-                [
-                    'attributes' => $attributes,
-                ],
-                function (callable $callback) use ($event) {
-                    $event->post->afterSave($callback);
-                }
-            )
-        );
+        try {
+            $this->bus->dispatch(
+                new CreatePoll(
+                    $event->actor,
+                    $event->post,
+                    [
+                        'attributes' => $attributes,
+                    ],
+                    function (callable $callback) use ($event) {
+                        $event->post->afterSave($callback);
+                    }
+                )
+            );
+        } catch (LaravelValidationException $exception) {
+            $errors = $exception->errors();
+
+            if (!isset($errors['question']) && !isset($errors['subtitle'])) {
+                throw $exception;
+            }
+
+            // The post and discussion requests wrap these fields inside the poll attribute.
+            $messages = [];
+            foreach ($errors as $field => $details) {
+                $path = match ($field) {
+                    'question', 'subtitle' => array_key_exists($field, $attributes) ? 'poll/'.$field : 'poll',
+                    default               => $field,
+                };
+
+                $messages[$path] = implode("\n", $details);
+            }
+
+            throw new ValidationException($messages);
+        }
     }
 }
