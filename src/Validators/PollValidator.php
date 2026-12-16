@@ -28,7 +28,8 @@ class PollValidator extends AbstractValidator
         // draft, only to surface as a publish failure (UI alert or
         // `scheduled_publish_error`) downstream.
         return [
-            'question'   => 'required',
+            'question'   => 'required|string',
+            'subtitle'   => 'nullable|string',
             'publicPoll' => 'nullable|boolean',
             'image'      => 'nullable|string|max:255',
             'endDate'    => [

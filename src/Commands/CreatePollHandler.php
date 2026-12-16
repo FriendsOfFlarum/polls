@@ -72,7 +72,8 @@ class CreatePollHandler
             }
         }
 
-        $this->validator->assertValid($attributes);
+        // Ensure the required question rule also runs when the key is omitted.
+        $this->validator->assertValid($attributes + ['question' => null]);
 
         foreach ($optionsData as $optionData) {
             // It is guaranteed all keys exist in the array because $optionData is manually created above
