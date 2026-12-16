@@ -159,6 +159,48 @@ class CreatePollTest extends TestCase
         $this->assertFalse($json['data']['attributes']['isGlobal']);
     }
 
+    public static function invalidPostPollProvider(): array
+    {
+        return [
+            'missing question' => [[], 'question'],
+            'array question'   => [['question' => ['invalid']], 'question'],
+            'array subtitle'   => [['question' => 'Choose one', 'subtitle' => ['invalid']], 'subtitle'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidPostPollProvider')]
+    public function invalid_poll_does_not_save_its_post(array $attributes, string $invalidField): void
+    {
+        $response = $this->send(
+            $this->request('POST', '/api/posts', [
+                'authenticatedAs' => 3,
+                'json'            => [
+                    'data' => [
+                        'attributes' => [
+                            'content' => 'Here is my poll',
+                            'poll'    => $attributes + [
+                                'options' => [['answer' => 'Red'], ['answer' => 'Blue']],
+                            ],
+                        ],
+                        'relationships' => [
+                            'discussion' => [
+                                'data' => ['type' => 'discussions', 'id' => 1],
+                            ],
+                        ],
+                    ],
+                ],
+            ])
+        );
+
+        $body = (string) $response->getBody();
+        $this->assertSame(422, $response->getStatusCode(), $body);
+        $errors = json_decode($body, true)['errors'];
+        $this->assertContains('/data/attributes/'.$invalidField, array_column(array_column($errors, 'source'), 'pointer'));
+        $this->assertSame(1, Post::where('discussion_id', 1)->count());
+        $this->assertSame(0, Poll::query()->count());
+    }
+
     #[Test]
     #[DataProvider('unauthorizedUserProvider')]
     public function unauthorized_user_cannot_create_poll_in_post(int $userId)
