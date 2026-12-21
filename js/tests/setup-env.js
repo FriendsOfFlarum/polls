@@ -22,7 +22,16 @@ window.m = m;
 window.dayjs = dayjs;
 window.testing = true;
 window.$.fn.tooltip = () => {};
-window.matchMedia = () => ({ addListener: () => {}, removeListener: () => {} });
+window.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => {},
+  removeListener: () => {},
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => true,
+});
 window.scrollTo = () => {};
 
 // Core installs this from common/index.ts, which tests never load.
