@@ -167,8 +167,8 @@ importers:
   .:
     devDependencies:
       '@flarum/jest-config':
-        specifier: ^2.0.2
-        version: 2.0.2(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(@types/node@24.19.1)(jest-util@29.7.0)(supports-color@8.1.1)(typescript@7.0.2)(webpack@5.111.1)
+        specifier: ^2.1.3
+        version: 2.1.3(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(@types/node@24.19.1)(jest-util@29.7.0)(supports-color@8.1.1)(typescript@7.0.2)(webpack@5.111.1)
       '@flarum/prettier-config':
         specifier: ^1.0.0
         version: 1.0.0
@@ -197,8 +197,8 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0
       flarum-webpack-config:
-        specifier: ^3.1.1
-        version: 3.1.1(supports-color@8.1.1)(webpack@5.111.1)
+        specifier: ^3.1.2
+        version: 3.1.2(supports-color@8.1.1)(webpack@5.111.1)
       flat:
         specifier: ^6.0.1
         version: 6.0.1
@@ -917,8 +917,8 @@ packages:
   '@epic-web/invariant@1.0.0':
     resolution: {integrity: sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA==}
 
-  '@flarum/jest-config@2.0.2':
-    resolution: {integrity: sha512-V+FvD568F4Iyp80lZQo5YCXBuaodyD40243KyA35jZ8JnZgC9rurEMmJI18Xjsu7xhMiIdwbZkGJfrq1bjMFJA==}
+  '@flarum/jest-config@2.1.3':
+    resolution: {integrity: sha512-XeKjA1wAJXyKFJnpB6qkApmxalXNm3uZkp3gTblWEZH0TbNwdCn2e0yjQW2tV1WIk6wF4/0GsS3z/FWa2BHIug==}
 
   '@flarum/prettier-config@1.0.0':
     resolution: {integrity: sha512-3/AcliIi5jPt4i7COb5hsLv6hm4EeXT9yI9I2EuEvhPi2QR+O9Y/8wrqRuO5mDkRzCIhUY+mjIL/f9770Zwfqg==}
@@ -1766,8 +1766,8 @@ packages:
   flarum-tsconfig@2.0.0:
     resolution: {integrity: sha512-YEyYu9uZCc7WIXw4Q+W60aC2RVSw7/K0tlaVfQrJbovw6Uu0dIV5AdRRtpJFGjVhzv+OmMfbQeG5aI+xxf/gvQ==}
 
-  flarum-webpack-config@3.1.1:
-    resolution: {integrity: sha512-44pUut8hKjNAmqHFsU8K5xS3QmYyiKGtUKpg4HWOiWzbvO4fxRPC5zh+hIeT51tvs+aUz48ZmS6pRYsr8mPGLQ==}
+  flarum-webpack-config@3.1.2:
+    resolution: {integrity: sha512-KRtIidLpXJXTeDn+01DyVqabiGXSS0k2o9hGQW0qglNuNIyuTHG3Hr9Xw0Mi0sDrCz5t/X0GRsFPzCE1P7fflA==}
     peerDependencies:
       webpack: ^5.104.1
 
@@ -2336,6 +2336,9 @@ packages:
 
   mithril-query@4.0.1:
     resolution: {integrity: sha512-OWbR6a7SsDqrlbNUsXnoiiZr62JF+oG9msOY9Xqf708dNiyBDHDtaxlTDiTKBM0uFd/yCJd6pHNMG5IViCri6A==}
+
+  mithril@2.2.8:
+    resolution: {integrity: sha512-P9SP7y22qNdsKKGofrPMvQzTQvUjEH03eENeR5KXTj+rGFyvs+DqZyx3HS5c7K7EMOo0OYmcZnLEY/sc2ybLdQ==}
 
   mithril@2.3.8:
     resolution: {integrity: sha512-za/Yo7qXEckjm5syrSfaaI9Utf4tCUT3T1IOIYqH6Lrj7G0OZuYYLAY9SV4ygoaAf0+CNqU92MBt+7pmo53JVQ==}
@@ -2967,8 +2970,8 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
-  xslt-polyfill@1.0.31:
-    resolution: {integrity: sha512-ojWdHilMmtl3oXqsmsy5AQcRORBpHAyf2ACt7uO0u4lzw5iMkVtI2golreHi5DDCTiBgxLTXODOUjUOy+OGiSg==}
+  xslt-polyfill@1.0.41:
+    resolution: {integrity: sha512-ItgLuob0v5OWcp7he9QAkx/S4SsG+aQn995iDlUWn0axB+777yG3MCmqryZHdlS0AjSYJ7zZjkxh8sNoVK5bOQ==}
 
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
@@ -3857,7 +3860,7 @@ snapshots:
 
   '@epic-web/invariant@1.0.0': {}
 
-  '@flarum/jest-config@2.0.2(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(@types/node@24.19.1)(jest-util@29.7.0)(supports-color@8.1.1)(typescript@7.0.2)(webpack@5.111.1)':
+  '@flarum/jest-config@2.1.3(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(@types/node@24.19.1)(jest-util@29.7.0)(supports-color@8.1.1)(typescript@7.0.2)(webpack@5.111.1)':
     dependencies:
       '@types/jest': 29.5.14
       babel-jest: 29.7.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
@@ -3866,7 +3869,7 @@ snapshots:
       clsx: 1.2.1
       color-thief-browser: 2.0.2
       dayjs: 1.11.23
-      flarum-webpack-config: 3.1.1(supports-color@8.1.1)(webpack@5.111.1)
+      flarum-webpack-config: 3.1.2(supports-color@8.1.1)(webpack@5.111.1)
       flat: 5.0.2
       focus-trap: 6.9.4
       format-message: 6.2.4
@@ -3876,7 +3879,7 @@ snapshots:
       jquery.hotkeys: 0.1.0
       js-yaml: 4.3.2
       jsdom: 24.1.3(supports-color@8.1.1)
-      mithril: 2.3.8
+      mithril: 2.2.8
       mithril-query: 4.0.1
       nanoid: 3.3.20
       punycode: 2.3.1
@@ -3885,7 +3888,7 @@ snapshots:
       throttle-debounce: 3.0.1
       ts-jest: 29.4.14(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(jest-util@29.7.0)(jest@29.7.0(@types/node@24.19.1)(supports-color@8.1.1))(typescript@7.0.2)
       web-haptics: 0.0.6
-      xslt-polyfill: 1.0.31
+      xslt-polyfill: 1.0.41
     transitivePeerDependencies:
       - '@babel/core'
       - '@jest/transform'
@@ -4833,7 +4836,7 @@ snapshots:
       '@types/throttle-debounce': 2.1.0
       dayjs: 1.11.23
 
-  flarum-webpack-config@3.1.1(supports-color@8.1.1)(webpack@5.111.1):
+  flarum-webpack-config@3.1.2(supports-color@8.1.1)(webpack@5.111.1):
     dependencies:
       '@babel/core': 7.29.7(supports-color@8.1.1)
       '@babel/plugin-transform-object-assign': 7.29.7(@babel/core@7.29.7(supports-color@8.1.1))
@@ -5593,6 +5596,8 @@ snapshots:
       pretty-html-log: 1.1.1
       yields-keycode: 1.1.0
 
+  mithril@2.2.8: {}
+
   mithril@2.3.8: {}
 
   mrmime@2.0.1: {}
@@ -6157,7 +6162,7 @@ snapshots:
 
   xmlchars@2.2.0: {}
 
-  xslt-polyfill@1.0.31: {}
+  xslt-polyfill@1.0.41: {}
 
   y18n@5.0.8: {}
 
