@@ -228,9 +228,13 @@ class Poll extends AbstractModel
 
     public function delete()
     {
+        $images = $this->options()->pluck('image_url')->push($this->image)->all();
+
         $deleted = parent::delete();
 
-        resolve(PollImageUploader::class)->deleteUnused([$this->image]);
+        if ($deleted) {
+            resolve(PollCleaner::class)->clean([$this->id], $images);
+        }
 
         return $deleted;
     }

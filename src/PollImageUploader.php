@@ -86,7 +86,7 @@ class PollImageUploader
     {
         $references = [];
 
-        foreach (array_unique(array_filter($images)) as $image) {
+        foreach (array_unique(array_map($this->normalize(...), array_filter($images))) as $image) {
             // Another spelling of a path can point at a file some other poll uses.
             if ($this->isFileName($image)) {
                 $references[$image] = $this->references($image);
