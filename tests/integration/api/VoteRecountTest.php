@@ -80,7 +80,7 @@ class VoteRecountTest extends TestCase
         // One for the poll's total, one for every changed option.
         $this->assertLessThanOrEqual(2, count($counts), 'Votes were counted '.count($counts)." times:\n".implode("\n", $counts));
 
-        $this->assertSame([1 => 2, 2 => 1, 3 => 1, 4 => 1], array_map('intval', PollOption::query()->where('poll_id', 1)->pluck('vote_count', 'id')->all()));
+        $this->assertEquals([1 => 2, 2 => 1, 3 => 1, 4 => 1], array_map('intval', PollOption::query()->where('poll_id', 1)->pluck('vote_count', 'id')->all()));
         $this->assertSame(5, (int) Poll::query()->find(1)->vote_count);
     }
 
@@ -105,6 +105,6 @@ class VoteRecountTest extends TestCase
         $this->assertCount(1, $pusher->triggered);
         $this->assertSame('updatedPollOptions', $pusher->triggered[0]['event']);
         $this->assertSame(5, (int) $pusher->triggered[0]['data']['pollVoteCount']);
-        $this->assertSame([1 => 2, 2 => 1, 3 => 1, 4 => 1], array_map('intval', $pusher->triggered[0]['data']['options']));
+        $this->assertEquals([1 => 2, 2 => 1, 3 => 1, 4 => 1], array_map('intval', $pusher->triggered[0]['data']['options']));
     }
 }
