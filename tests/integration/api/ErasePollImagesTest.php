@@ -123,7 +123,7 @@ class ErasePollImagesTest extends TestCase
 
         $failed = false;
         $this->database()->listen(function (QueryExecuted $query) use (&$failed) {
-            if (preg_match('/^delete from .poll_options/', $query->sql)) {
+            if (preg_match('/^delete from \S*poll_options/', $query->sql)) {
                 $failed = true;
 
                 throw new RuntimeException('Connection lost');
