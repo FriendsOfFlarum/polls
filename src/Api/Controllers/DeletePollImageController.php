@@ -49,12 +49,12 @@ class DeletePollImageController implements RequestHandlerInterface
             new PollImageDeleting($poll->image, $actor)
         );
 
-        if ($poll->image && !filter_var($poll->image, FILTER_VALIDATE_URL)) {
-            $this->uploader->deleteAllVariants($poll->image);
-        }
+        $image = $poll->image;
 
         $poll->image = null;
         $poll->save();
+
+        $this->uploader->deleteUnused([$image]);
 
         return new EmptyResponse(204);
     }

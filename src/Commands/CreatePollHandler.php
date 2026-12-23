@@ -20,6 +20,8 @@ use FoF\Polls\Events\PollOptionCreated;
 use FoF\Polls\Events\PollWasCreated;
 use FoF\Polls\Events\SavingPollAttributes;
 use FoF\Polls\Poll;
+use FoF\Polls\PollImageAuthorizer;
+use FoF\Polls\PollImageUploader;
 use FoF\Polls\PollOption;
 use FoF\Polls\Validators\PollOptionValidator;
 use FoF\Polls\Validators\PollValidator;
@@ -31,7 +33,7 @@ class CreatePollHandler
 {
     use PollGroupRelationTrait;
 
-    public function __construct(protected PostRepository $posts, protected PollValidator $validator, protected PollOptionValidator $optionValidator, protected Dispatcher $events, protected SettingsRepositoryInterface $settings)
+    public function __construct(protected PostRepository $posts, protected PollValidator $validator, protected PollOptionValidator $optionValidator, protected Dispatcher $events, protected SettingsRepositoryInterface $settings, protected PollImageAuthorizer $images, protected PollImageUploader $uploader)
     {
     }
 
@@ -68,7 +70,7 @@ class CreatePollHandler
             foreach ($rawOptionsData as $index => $rawOptionData) {
                 $optionsData[$index] = [
                     'answer'   => Arr::get($rawOptionData, 'answer'),
-                    'imageUrl' => Arr::get($rawOptionData, 'imageUrl'),
+                    'imageUrl' => $this->uploader->normalize(Arr::get($rawOptionData, 'imageUrl')),
                 ];
             }
         }
@@ -91,9 +93,18 @@ class CreatePollHandler
             }
         }
 
+        $pollImage = $this->uploader->normalize(Arr::get($attributes, 'pollImage'));
+        $images = ['pollImage' => $pollImage];
+
+        foreach ($optionsData as $index => $optionData) {
+            $images["options/$index/imageUrl"] = $optionData['imageUrl'];
+        }
+
+        $this->images->assertCanUse($command->actor, $images);
+
         $this->setPollGroupRelationData($command->actor, null, $command->data);
 
-        return ($command->savePollOn)(function () use ($optionsData, $attributes, $command, $isDraft) {
+        return ($command->savePollOn)(function () use ($optionsData, $attributes, $pollImage, $command, $isDraft) {
             $endDate = Arr::get($attributes, 'endDate');
             $carbonDate = Carbon::parse($endDate);
 
@@ -112,7 +123,7 @@ class CreatePollHandler
                 Arr::get($attributes, 'hideVotes'),
                 Arr::get($attributes, 'allowChangeVote'),
                 Arr::get($attributes, 'subtitle'),
-                Arr::get($attributes, 'pollImage'),
+                $pollImage,
                 Arr::get($attributes, 'imageAlt'),
                 $isDraft ? null : Carbon::now()
             );
