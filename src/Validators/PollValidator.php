@@ -27,11 +27,13 @@ class PollValidator extends AbstractValidator
         // letting an out-of-range endDate or malformed image URL persist in a
         // draft, only to surface as a publish failure (UI alert or
         // `scheduled_publish_error`) downstream.
+        // 16383 four-byte characters is the most a MySQL TEXT column is sure to hold.
         return [
-            'question'   => 'required|string',
-            'subtitle'   => 'nullable|string',
+            'question'   => 'required|string|max:255',
+            'subtitle'   => 'nullable|string|max:16383',
             'publicPoll' => 'nullable|boolean',
-            'image'      => 'nullable|string|max:255',
+            'pollImage'  => 'nullable|string|max:16383',
+            'imageAlt'   => 'nullable|string|max:255',
             'endDate'    => [
                 'nullable',
                 // max of 'timestamp' SQL column is 2038-01-18

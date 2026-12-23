@@ -25,6 +25,7 @@ use FoF\Polls\Validators\PollOptionValidator;
 use FoF\Polls\Validators\PollValidator;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException as LaravelValidationException;
 
 class CreatePollHandler
 {
@@ -64,8 +65,8 @@ class CreatePollHandler
         $optionsData = [];
 
         if (is_array($rawOptionsData)) {
-            foreach ($rawOptionsData as $rawOptionData) {
-                $optionsData[] = [
+            foreach ($rawOptionsData as $index => $rawOptionData) {
+                $optionsData[$index] = [
                     'answer'   => Arr::get($rawOptionData, 'answer'),
                     'imageUrl' => Arr::get($rawOptionData, 'imageUrl'),
                 ];
@@ -75,10 +76,19 @@ class CreatePollHandler
         // Ensure the required question rule also runs when the key is omitted.
         $this->validator->assertValid($attributes + ['question' => null]);
 
-        foreach ($optionsData as $optionData) {
+        foreach ($optionsData as $index => $optionData) {
             // It is guaranteed all keys exist in the array because $optionData is manually created above
             // This ensures every attribute will be validated (Flarum doesn't validate missing keys)
-            $this->optionValidator->assertValid($optionData);
+            try {
+                $this->optionValidator->assertValid($optionData);
+            } catch (LaravelValidationException $exception) {
+                $messages = [];
+                foreach ($exception->errors() as $field => $details) {
+                    $messages["options/$index/$field"] = implode("\n", $details);
+                }
+
+                throw new ValidationException($messages);
+            }
         }
 
         $this->setPollGroupRelationData($command->actor, null, $command->data);

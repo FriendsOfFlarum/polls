@@ -19,6 +19,7 @@ use Flarum\User\User;
 use FoF\Polls\Poll;
 use FoF\Polls\PollGroup;
 use FoF\Polls\PollOption;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class EditPollTest extends TestCase
@@ -304,5 +305,55 @@ class EditPollTest extends TestCase
 
         $poll = Poll::find(1);
         $this->assertNull($poll->poll_group_id);
+    }
+
+    public static function invalidEditProvider(): array
+    {
+        return [
+            'numeric question'   => [['question' => 5], 'question'],
+            'too long question'  => [['question' => str_repeat('a', 256)], 'question'],
+            'array subtitle'     => [['subtitle' => ['invalid']], 'subtitle'],
+            'array image'        => [['pollImage' => ['invalid']], 'pollImage'],
+            'too long image alt' => [['imageAlt' => str_repeat('a', 256)], 'imageAlt'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidEditProvider')]
+    public function invalid_edit_is_rejected(array $attributes, string $field)
+    {
+        $response = $this->send(
+            $this->request('PATCH', '/api/polls/1', [
+                'authenticatedAs' => 1,
+                'json'            => ['data' => ['attributes' => $attributes]],
+            ])
+        );
+
+        $body = (string) $response->getBody();
+        $this->assertSame(422, $response->getStatusCode(), $body);
+        $this->assertSame("/data/attributes/$field", json_decode($body, true)['errors'][0]['source']['pointer']);
+
+        $poll = Poll::findOrFail(1);
+        $this->assertSame('Testing Poll--Global', $poll->question);
+        $this->assertSame('Testing subtitle', $poll->subtitle);
+        $this->assertSame('pollimage-abcdef.png', $poll->image);
+        $this->assertSame('test alt', $poll->image_alt);
+    }
+
+    #[Test]
+    public function subtitle_can_be_edited_without_sending_the_question()
+    {
+        $response = $this->send(
+            $this->request('PATCH', '/api/polls/1', [
+                'authenticatedAs' => 1,
+                'json'            => ['data' => ['attributes' => ['subtitle' => 'New subtitle']]],
+            ])
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+        $poll = Poll::findOrFail(1);
+        $this->assertSame('Testing Poll--Global', $poll->question);
+        $this->assertSame('New subtitle', $poll->subtitle);
     }
 }

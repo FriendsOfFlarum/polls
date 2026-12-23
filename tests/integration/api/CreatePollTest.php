@@ -20,10 +20,13 @@ use FoF\Polls\Poll;
 use FoF\Polls\PollGroup;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Http\Message\ResponseInterface;
 
 class CreatePollTest extends TestCase
 {
     use RetrievesAuthorizedUsers;
+
+    private const OMIT = '__omit__';
 
     public function setUp(): void
     {
@@ -159,19 +162,52 @@ class CreatePollTest extends TestCase
         $this->assertFalse($json['data']['attributes']['isGlobal']);
     }
 
-    public static function invalidPostPollProvider(): array
+    public static function invalidPollProvider(): array
     {
+        $long = str_repeat('a', 256);
+
         return [
-            'missing question' => [[], '/data/attributes/poll'],
-            'null question'    => [['question' => null], '/data/attributes/poll/question'],
-            'array question'   => [['question' => ['invalid']], '/data/attributes/poll/question'],
-            'array subtitle'   => [['question' => 'Choose one', 'subtitle' => ['invalid']], '/data/attributes/poll/subtitle'],
+            'missing question'    => [['question' => self::OMIT], ['']],
+            'null question'       => [['question' => null], ['/question']],
+            'array question'      => [['question' => ['invalid']], ['/question']],
+            'too long question'   => [['question' => $long], ['/question']],
+            'array subtitle'      => [['subtitle' => ['invalid']], ['/subtitle']],
+            'too long subtitle'   => [['subtitle' => str_repeat('a', 16384)], ['/subtitle']],
+            'too long image'      => [['pollImage' => str_repeat('a', 16384)], ['/pollImage']],
+            'array image'         => [['pollImage' => ['invalid']], ['/pollImage']],
+            'array image alt'     => [['imageAlt' => ['invalid']], ['/imageAlt']],
+            'too long image alt'  => [['imageAlt' => $long], ['/imageAlt']],
+            'past end date'       => [['endDate' => '2001-01-01'], ['/endDate']],
+            'invalid public poll' => [['publicPoll' => 'invalid'], ['/publicPoll']],
+            'several fields'      => [['question' => self::OMIT, 'endDate' => '2001-01-01'], ['', '/endDate']],
+            'empty answer'        => [['options' => [['answer' => 'Red'], ['answer' => '']]], ['/options/1/answer']],
+            'missing answer'      => [['options' => [['answer' => 'Red'], []]], ['/options/1']],
+            'keyed options'       => [['options' => ['1' => ['answer' => 'Red'], '2' => ['answer' => '']]], ['/options/2/answer']],
+            'draft'               => [['isDraft' => true], ['/isDraft']],
         ];
     }
 
+    private function invalidPoll(array $overrides): array
+    {
+        return array_filter($overrides + [
+            'question' => 'Choose one',
+            'options'  => [['answer' => 'Red'], ['answer' => 'Blue']],
+        ], fn ($value) => $value !== self::OMIT);
+    }
+
+    private function assertPollErrors(ResponseInterface $response, array $expectedPointers): void
+    {
+        $body = (string) $response->getBody();
+        $this->assertSame(422, $response->getStatusCode(), $body);
+
+        $errors = json_decode($body, true)['errors'];
+        $this->assertSame($expectedPointers, array_column(array_column($errors, 'source'), 'pointer'));
+        $this->assertSame(0, Poll::query()->count());
+    }
+
     #[Test]
-    #[DataProvider('invalidPostPollProvider')]
-    public function invalid_poll_does_not_save_its_post(array $attributes, string $expectedPointer): void
+    #[DataProvider('invalidPollProvider')]
+    public function invalid_poll_does_not_save_its_post(array $overrides, array $expectedPaths): void
     {
         $response = $this->send(
             $this->request('POST', '/api/posts', [
@@ -180,9 +216,7 @@ class CreatePollTest extends TestCase
                     'data' => [
                         'attributes' => [
                             'content' => 'Here is my poll',
-                            'poll'    => $attributes + [
-                                'options' => [['answer' => 'Red'], ['answer' => 'Blue']],
-                            ],
+                            'poll'    => $this->invalidPoll($overrides),
                         ],
                         'relationships' => [
                             'discussion' => [
@@ -194,12 +228,56 @@ class CreatePollTest extends TestCase
             ])
         );
 
-        $body = (string) $response->getBody();
-        $this->assertSame(422, $response->getStatusCode(), $body);
-        $errors = json_decode($body, true)['errors'];
-        $this->assertSame([$expectedPointer], array_column(array_column($errors, 'source'), 'pointer'));
+        $this->assertPollErrors($response, array_map(fn ($path) => '/data/attributes/poll'.$path, $expectedPaths));
         $this->assertSame(1, Post::where('discussion_id', 1)->count());
-        $this->assertSame(0, Poll::query()->count());
+    }
+
+    #[Test]
+    #[DataProvider('invalidPollProvider')]
+    public function invalid_poll_does_not_save_its_discussion(array $overrides, array $expectedPaths): void
+    {
+        $response = $this->send(
+            $this->request('POST', '/api/discussions', [
+                'authenticatedAs' => 3,
+                'json'            => [
+                    'data' => [
+                        'attributes' => [
+                            'title'   => 'A discussion with a poll',
+                            'content' => 'Here is my poll',
+                            'poll'    => $this->invalidPoll($overrides),
+                        ],
+                    ],
+                ],
+            ])
+        );
+
+        $this->assertPollErrors($response, array_map(fn ($path) => '/data/attributes/poll'.$path, $expectedPaths));
+        $this->assertSame(1, Discussion::query()->count());
+        $this->assertSame(1, Post::query()->count());
+    }
+
+    public static function invalidGlobalPollProvider(): array
+    {
+        return [
+            'missing question' => [['question' => self::OMIT], '/question'],
+            'array question'   => [['question' => ['invalid']], '/question'],
+            'array image alt'  => [['imageAlt' => ['invalid']], '/imageAlt'],
+            'empty answer'     => [['options' => [['answer' => 'Red'], ['answer' => '']]], '/options/1/answer'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidGlobalPollProvider')]
+    public function invalid_global_poll_is_rejected(array $overrides, string $expectedPath): void
+    {
+        $response = $this->send(
+            $this->request('POST', '/api/polls', [
+                'authenticatedAs' => 3,
+                'json'            => ['data' => ['attributes' => $this->invalidPoll($overrides)]],
+            ])
+        );
+
+        $this->assertPollErrors($response, ['/data/attributes'.$expectedPath]);
     }
 
     #[Test]
