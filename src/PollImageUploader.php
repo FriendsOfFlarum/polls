@@ -78,13 +78,87 @@ class PollImageUploader
     }
 
     /**
+     * Call this after saving the change that dropped the images.
+     *
+     * @param array<string|null> $images
+     */
+    public function deleteUnused(array $images): void
+    {
+        $references = [];
+
+        foreach (array_unique(array_filter($images)) as $image) {
+            // Another spelling of a path can point at a file some other poll uses.
+            if ($this->isFileName($image)) {
+                $references[$image] = $this->references($image);
+            }
+        }
+
+        if (!$references) {
+            return;
+        }
+
+        $values = array_merge(...array_values($references));
+        $used = Poll::query()->whereIn('image', $values)->pluck('image')
+            ->merge(PollOption::query()->whereIn('image_url', $values)->pluck('image_url'))
+            ->all();
+
+        foreach ($references as $image => $values) {
+            if (!array_intersect($values, $used)) {
+                $this->deleteAllVariants($image);
+            }
+        }
+    }
+
+    /**
+     * Every stored value that shows one of this image's files. Older polls may
+     * hold the full URL of an upload instead of its name.
+     *
+     * @return string[]
+     */
+    public function references(string $name): array
+    {
+        $paths = $this->variantPaths($name);
+
+        return [...$paths, ...array_map(fn (string $path) => $this->url($path), $paths)];
+    }
+
+    /**
+     * Reduce the URL of an uploaded image to the name it is stored under.
+     * Anything else is returned as it is.
+     */
+    public function normalize(mixed $image): mixed
+    {
+        if (!is_string($image) || !$this->isExternal($image)) {
+            return $image;
+        }
+
+        $name = basename((string) parse_url($image, PHP_URL_PATH));
+
+        return $this->isFileName($name) && $this->url($name) === $image ? $name : $image;
+    }
+
+    /**
+     * Whether this could be the name of an uploaded image. Variant names are
+     * not: only the base name is ever stored.
+     */
+    public function isFileName(string $image): bool
+    {
+        return preg_match('/^[\w-]+(\.[a-z0-9]+)?$/iD', $image) === 1;
+    }
+
+    public function isExternal(string $image): bool
+    {
+        return preg_match('#^https?://#i', $image) === 1 && filter_var($image, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /**
      * Return the srcset string for a given base path, including only variants that exist on disk.
      * Returns null if only the base file exists (no HiDPI variants) or for external URLs.
      */
     public function srcsetFor(string $basePath): ?string
     {
-        // External URLs have no local variants.
-        if (str_contains($basePath, '://')) {
+        // Only uploads have variants, and the disk throws on some other values.
+        if (!$this->isFileName($basePath)) {
             return null;
         }
 

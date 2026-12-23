@@ -228,10 +228,10 @@ class Poll extends AbstractModel
 
     public function delete()
     {
-        if ($this->image && !filter_var($this->image, FILTER_VALIDATE_URL)) {
-            resolve(PollImageUploader::class)->deleteAllVariants($this->image);
-        }
+        $deleted = parent::delete();
 
-        return parent::delete();
+        resolve(PollImageUploader::class)->deleteUnused([$this->image]);
+
+        return $deleted;
     }
 }

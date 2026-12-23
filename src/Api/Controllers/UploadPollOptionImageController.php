@@ -62,13 +62,12 @@ class UploadPollOptionImageController extends UploadPollImageController
         $uploadName = $this->uploader->upload($this->filenamePrefix, $image);
 
         if ($option) {
-            // Delete old image variants if replacing
-            if ($option->image_url && !filter_var($option->image_url, FILTER_VALIDATE_URL)) {
-                $this->uploader->deleteAllVariants($option->image_url);
-            }
+            $replacedImage = $option->image_url;
 
             $option->image_url = $uploadName;
             $option->save();
+
+            $this->uploader->deleteUnused([$replacedImage]);
         }
 
         return new JsonResponse([

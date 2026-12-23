@@ -82,13 +82,12 @@ class UploadPollImageController implements RequestHandlerInterface
         $uploadName = $this->uploader->upload($this->filenamePrefix, $image);
 
         if ($poll) {
-            // Delete old image variants if replacing
-            if ($poll->image && !filter_var($poll->image, FILTER_VALIDATE_URL)) {
-                $this->uploader->deleteAllVariants($poll->image);
-            }
+            $replacedImage = $poll->image;
 
             $poll->image = $uploadName;
             $poll->save();
+
+            $this->uploader->deleteUnused([$replacedImage]);
         }
 
         return new JsonResponse([

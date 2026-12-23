@@ -55,13 +55,15 @@ class DeletePollOptionImageController implements RequestHandlerInterface
                 $this->events->dispatch(
                     new PollImageDeleting($option->image_url, $actor)
                 );
-
-                $this->uploader->deleteAllVariants($option->image_url);
             }
         }
 
+        $image = $option->image_url;
+
         $option->image_url = null;
         $option->save();
+
+        $this->uploader->deleteUnused([$image]);
 
         return new EmptyResponse(204);
     }

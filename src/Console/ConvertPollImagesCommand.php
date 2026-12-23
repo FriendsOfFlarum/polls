@@ -57,8 +57,10 @@ class ConvertPollImagesCommand extends Command
 
             try {
                 $newName = $this->convertImage($poll->image, 'pollImage');
+                $original = $poll->image;
                 $poll->image = $newName;
                 $poll->save();
+                $this->cleanUp($original);
                 $converted++;
                 $this->line("  Converted poll #{$poll->id}: {$poll->image}");
             } catch (\Throwable $e) {
@@ -78,8 +80,10 @@ class ConvertPollImagesCommand extends Command
 
             try {
                 $newName = $this->convertImage($option->image_url, 'pollOptionImage');
+                $original = $option->image_url;
                 $option->image_url = $newName;
                 $option->save();
+                $this->cleanUp($original);
                 $converted++;
                 $this->line("  Converted option #{$option->id}: {$option->image_url}");
             } catch (\Throwable $e) {
@@ -100,8 +104,8 @@ class ConvertPollImagesCommand extends Command
 
     protected function shouldSkip(string $imagePath): bool
     {
-        // Skip external URLs
-        if (filter_var($imagePath, FILTER_VALIDATE_URL)) {
+        // External URLs, and names the disk may refuse to read.
+        if (!$this->uploader->isFileName($imagePath)) {
             return true;
         }
 
@@ -124,12 +128,13 @@ class ConvertPollImagesCommand extends Command
     {
         $image = $this->imageManager->read($this->disk->get($oldPath));
 
-        $newName = $this->uploader->upload($prefix, $image);
+        return $this->uploader->upload($prefix, $image);
+    }
 
+    protected function cleanUp(string $original): void
+    {
         if ($this->option('cleanup')) {
-            $this->disk->delete($oldPath);
+            $this->uploader->deleteUnused([$original]);
         }
-
-        return $newName;
     }
 }
