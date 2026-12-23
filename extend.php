@@ -49,7 +49,8 @@ return [
         ->delete('/polls/pollOptionImage/{optionId:\d+}', 'fof.polls.delete-option-image', Controllers\DeletePollOptionImageController::class),
 
     (new Extend\Event())
-        ->listen(SettingsSaved::class, Listeners\ClearFormatterCache::class),
+        ->listen(SettingsSaved::class, Listeners\ClearFormatterCache::class)
+        ->listen(Events\CollectingPollImagesInUse::class, Listeners\KeepImagesInDrafts::class),
 
     (new Extend\Middleware('api'))
         ->add(Api\Middleware\SetPollViewer::class),
@@ -80,6 +81,7 @@ return [
     (new Extend\Console())
         ->command(Console\RefreshVoteCountCommand::class)
         ->command(Console\ConvertPollImagesCommand::class)
+        ->command(Console\DeleteUnusedImagesCommand::class)
         ->command(Console\PublishScheduledPollsCommand::class)
         ->schedule(Console\PublishScheduledPollsCommand::class, Console\PublishScheduledPollsSchedule::class),
 

@@ -137,6 +137,19 @@ This is optional — existing PNG images will continue to work without conversio
 php flarum fof:polls:convert-images --cleanup
 ```
 
+### Deleting Unused Images
+
+Deleting a poll deletes its images, but earlier versions left some behind, and so does an image uploaded for a poll that is never saved. To delete the uploaded images that no poll uses:
+
+```sh
+php flarum fof:polls:delete-unused-images --dry-run   # list them first
+php flarum fof:polls:delete-unused-images
+```
+
+Images uploaded in the last 24 hours are skipped, because their poll may still be being written. Change that with `--hours`. Images in drafts saved with [FoF Drafts](https://github.com/FriendsOfFlarum/drafts) are kept too.
+
+Extensions that store poll images elsewhere can keep them by listening to `FoF\Polls\Events\CollectingPollImagesInUse`.
+
 ### Image Settings
 
 Configure in the admin panel under the Polls extension settings:
