@@ -45,9 +45,11 @@ class DeletePollImageController implements RequestHandlerInterface
         // any poll, and poll ids are trivially enumerable.
         $actor->assertCan('edit', $poll);
 
-        $this->events->dispatch(
-            new PollImageDeleting($poll->image, $actor)
-        );
+        if ($poll->image) {
+            $this->events->dispatch(
+                new PollImageDeleting($poll->image, $actor)
+            );
+        }
 
         $image = $poll->image;
 

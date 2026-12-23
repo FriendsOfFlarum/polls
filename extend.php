@@ -116,6 +116,9 @@ return [
     (new Extend\Filesystem())
         ->disk('fof-polls', PollImageDisk::class),
 
+    (new Extend\ServiceProvider())
+        ->register(PollCleanupServiceProvider::class),
+
     // Resources (always registered — endpoints within handle their own access control)
     new Extend\ApiResource(Api\Resource\PollResource::class),
     new Extend\ApiResource(Api\Resource\PollOptionResource::class),
@@ -233,6 +236,11 @@ return [
         ->whenExtensionEnabled('flarum-tags', fn () => [
             (new Extend\ApiResource(Api\Resource\PollGroupResource::class))
                 ->endpoint(['index', 'show'], fn ($endpoint) => $endpoint->eagerLoadWhenIncluded(['polls' => ['polls.post.discussion.tags']])),
+        ])
+        // flarum/gdpr
+        ->whenExtensionEnabled('flarum-gdpr', fn () => [
+            (new Extend\Event())
+                ->listen(\Flarum\Gdpr\Events\Erasing::class, Listeners\CleanUpErasedPolls::class),
         ])
         // flarum/audit
         ->whenExtensionEnabled('flarum-audit', fn () => [

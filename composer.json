@@ -50,6 +50,7 @@
             },
             "optional-dependencies": [
                 "flarum/audit",
+                "flarum/gdpr",
                 "flarum/tags"
             ]
         },
@@ -70,6 +71,7 @@
         "flarum/phpstan": "^2.1.0",
         "flarum/testing": "^2.1.0",
         "flarum/audit": "^2.1.0",
+        "flarum/gdpr": "^2.1.0",
         "flarum/tags": "^2.1.0"
     },
     "scripts": {
