@@ -20,7 +20,7 @@ export default () => {
     if ((!post.isHidden() || this.revealContent) && post.polls()) {
       for (const poll of post.polls()) {
         if (poll) {
-          content.push(<PostPoll post={post} poll={poll} />);
+          content.push(<PostPoll post={post} poll={poll} onPendingVoteChange={this.subtree.invalidate.bind(this.subtree)} />);
         }
       }
     }

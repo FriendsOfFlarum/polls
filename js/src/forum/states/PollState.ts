@@ -12,7 +12,11 @@ export default class PollState {
   protected pendingSubmit: boolean = false;
   protected pendingOptions: Set<string> | null = null;
 
-  constructor(poll: Poll, post?: Post) {
+  constructor(
+    poll: Poll,
+    post?: Post,
+    protected onPendingVoteChange?: () => void
+  ) {
     this.poll = poll;
     this.post = post;
     this.init();
@@ -94,7 +98,7 @@ export default class PollState {
     this.pendingSubmit = !!this.pendingOptions;
 
     if (this.useSubmitUI) {
-      m.redraw();
+      this.redraw();
       return;
     }
 
@@ -121,7 +125,7 @@ export default class PollState {
 
   submit(optionIds: Set<string>, cb: Function | null, onerror: Function | null = null) {
     this.loadingOptions = true;
-    m.redraw();
+    this.redraw();
 
     return app
       .request<ApiPayloadSingle>({
@@ -142,8 +146,13 @@ export default class PollState {
       })
       .finally(() => {
         this.loadingOptions = false;
-        m.redraw();
+        this.redraw();
       });
+  }
+
+  protected redraw(): void {
+    if (this.useSubmitUI) this.onPendingVoteChange?.();
+    m.redraw();
   }
 
   showVoters = () => {
