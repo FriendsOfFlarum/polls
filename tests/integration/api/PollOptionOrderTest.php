@@ -32,7 +32,7 @@ class PollOptionOrderTest extends TestCase
         $this->extension('fof-polls');
 
         $this->prepareDatabase([
-            User::class => [$this->normalUser()],
+            User::class       => [$this->normalUser()],
             Discussion::class => [
                 ['id' => 1, 'title' => 'Discussion', 'user_id' => 1, 'first_post_id' => 1, 'last_post_id' => 1, 'last_post_number' => 1, 'comment_count' => 1, 'participant_count' => 1, 'created_at' => '2021-01-01 00:00:00'],
             ],
