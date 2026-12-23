@@ -14,6 +14,8 @@ namespace FoF\Polls\Listeners;
 use Flarum\Foundation\ValidationException;
 use Flarum\Post\Event\Saving;
 use FoF\Polls\Commands\CreatePoll;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException as LaravelValidationException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class SavePollsToDatabase
@@ -57,17 +59,47 @@ class SavePollsToDatabase
 
         $attributes = (array) $pollData;
 
-        $this->bus->dispatch(
-            new CreatePoll(
-                $event->actor,
-                $event->post,
-                [
-                    'attributes' => $attributes,
-                ],
-                function (callable $callback) use ($event) {
-                    $event->post->afterSave($callback);
-                }
-            )
-        );
+        try {
+            $this->bus->dispatch(
+                new CreatePoll(
+                    $event->actor,
+                    $event->post,
+                    [
+                        'attributes' => $attributes,
+                    ],
+                    function (callable $callback) use ($event) {
+                        $event->post->afterSave($callback);
+                    }
+                )
+            );
+        } catch (ValidationException $exception) {
+            throw $this->nestErrors($exception->getAttributes(), $attributes);
+        } catch (LaravelValidationException $exception) {
+            throw $this->nestErrors(array_map(fn (array $details) => implode("\n", $details), $exception->errors()), $attributes);
+        }
+    }
+
+    /**
+     * JSON:API pointers must resolve within the request, so an omitted field is
+     * reported on its closest submitted parent.
+     *
+     * @param array<string, string> $errors
+     */
+    protected function nestErrors(array $errors, array $attributes): ValidationException
+    {
+        $messages = [];
+
+        foreach ($errors as $field => $detail) {
+            $segments = explode('/', $field);
+
+            while ($segments && !Arr::has($attributes, implode('.', $segments))) {
+                array_pop($segments);
+            }
+
+            $path = implode('/', ['poll', ...$segments]);
+            $messages[$path] = isset($messages[$path]) ? $messages[$path]."\n".$detail : $detail;
+        }
+
+        return new ValidationException($messages);
     }
 }

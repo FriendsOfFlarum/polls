@@ -71,14 +71,30 @@ class PollValidatorTest extends TestCase
     }
 
     #[Test]
-    public function rejectsImageStringLongerThan255Chars(): void
+    public function rejectsImageAltLongerThan255Chars(): void
     {
         $v = $this->makeValidator();
         $this->expectException(ValidationException::class);
         $v->assertValid([
             'question' => 'Q',
-            'image'    => str_repeat('a', 256),
+            'imageAlt' => str_repeat('a', 256),
         ]);
+    }
+
+    #[Test]
+    public function rejectsNonStringImage(): void
+    {
+        $v = $this->makeValidator();
+        $this->expectException(ValidationException::class);
+        $v->assertValid(['question' => 'Q', 'pollImage' => ['invalid']]);
+    }
+
+    #[Test]
+    public function acceptsLongExternalImageUrl(): void
+    {
+        $v = $this->makeValidator();
+        $v->assertValid(['question' => 'Q', 'pollImage' => 'https://example.com/'.str_repeat('a', 300)]);
+        $this->assertTrue(true);
     }
 
     #[Test]
