@@ -142,8 +142,9 @@ return [
                 // chaperone(): a poll's `post` is the post it was loaded
                 // through, so the policies reading poll.post.discussion find
                 // both in memory instead of fetching them per poll.
+                // orderBy(): without it, PostgreSQL moves a poll that gets a vote.
                 (new Extend\Model(Post::class))
-                    ->relationship('polls', fn (Post $post) => $post->hasMany(Poll::class, 'post_id', 'id')->chaperone('post')),
+                    ->relationship('polls', fn (Post $post) => $post->hasMany(Poll::class, 'post_id', 'id')->chaperone('post')->orderBy('id')),
 
                 (new Extend\Model(Discussion::class))
                     ->hasMany('polls', Poll::class, 'post_id', 'first_post_id'),
