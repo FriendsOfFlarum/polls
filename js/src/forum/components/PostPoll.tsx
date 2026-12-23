@@ -9,6 +9,7 @@ import PollState from '../states/PollState';
 
 export interface IPostPollAttrs extends IPollAttrs {
   post?: Post;
+  onPendingVoteChange?: () => void;
 }
 
 export default class PostPoll extends AbstractPoll<IPostPollAttrs> {
@@ -17,7 +18,7 @@ export default class PostPoll extends AbstractPoll<IPostPollAttrs> {
   }
 
   createState(): PollState {
-    return new PollState(this.attrs.poll, this.attrs.post);
+    return new PollState(this.attrs.poll, this.attrs.post, this.attrs.onPendingVoteChange);
   }
 
   controlItems(): ItemList<Mithril.Children> {
