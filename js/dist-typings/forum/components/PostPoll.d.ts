@@ -5,6 +5,7 @@ import AbstractPoll, { IPollAttrs } from './Poll/AbstractPoll';
 import PollState from '../states/PollState';
 export interface IPostPollAttrs extends IPollAttrs {
     post?: Post;
+    onPendingVoteChange?: () => void;
 }
 export default class PostPoll extends AbstractPoll<IPostPollAttrs> {
     className(): string;

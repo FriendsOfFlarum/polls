@@ -2,12 +2,13 @@ import Post from 'flarum/common/models/Post';
 import Poll from '../models/Poll';
 import PollOption from '../models/PollOption';
 export default class PollState {
+    protected onPendingVoteChange?: (() => void) | undefined;
     poll: Poll;
     post?: Post;
     loadingOptions: boolean;
     protected pendingSubmit: boolean;
     protected pendingOptions: Set<string> | null;
-    constructor(poll: Poll, post?: Post);
+    constructor(poll: Poll, post?: Post, onPendingVoteChange?: (() => void) | undefined);
     init(): void;
     get canSeeVoteCount(): boolean;
     get useSubmitUI(): boolean;
@@ -22,5 +23,6 @@ export default class PollState {
     hasSelectedOptions(): boolean;
     onsubmit(): Promise<void>;
     submit(optionIds: Set<string>, cb: Function | null, onerror?: Function | null): Promise<void>;
+    protected redraw(): void;
     showVoters: () => void;
 }
