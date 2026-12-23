@@ -19,6 +19,7 @@ use Flarum\Api\Sort\SortColumn;
 use Flarum\Post\PostRepository;
 use Flarum\Settings\SettingsRepositoryInterface;
 use FoF\Polls\Api\PollEagerLoads;
+use FoF\Polls\Api\Sort\VoteCountSort;
 use FoF\Polls\Commands\CreatePoll;
 use FoF\Polls\Commands\EditPoll;
 use FoF\Polls\Commands\MultipleVotesPoll;
@@ -280,7 +281,9 @@ class PollResource extends Resource\AbstractDatabaseResource
             Schema\DateTime::make('endDate')
                 ->get(fn (Poll $poll) => $poll->end_date),
             Schema\DateTime::make('createdAt'),
-            Schema\DateTime::make('updatedAt'),
+            // Changes along with the vote count.
+            Schema\DateTime::make('updatedAt')
+                ->visible(fn (Poll $poll, Context $context) => $context->getActor()->can('seeVoteCount', $poll)),
             Schema\Boolean::make('canVote')
                 ->get(fn (Poll $poll, Context $context) => $context->getActor()->can('vote', $poll)),
             Schema\Boolean::make('canEdit')
@@ -369,7 +372,7 @@ class PollResource extends Resource\AbstractDatabaseResource
     {
         return [
             SortColumn::make('createdAt'),
-            SortColumn::make('voteCount'),
+            VoteCountSort::make('voteCount'),
         ];
     }
 

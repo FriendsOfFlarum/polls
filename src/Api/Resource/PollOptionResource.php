@@ -60,7 +60,9 @@ class PollOptionResource extends Resource\AbstractDatabaseResource
             Schema\Str::make('imageSrcset')
                 ->get(fn (PollOption $option) => $this->getImageSrcset($option)),
             Schema\DateTime::make('createdAt'),
-            Schema\DateTime::make('updatedAt'),
+            // Changes along with the vote count.
+            Schema\DateTime::make('updatedAt')
+                ->visible(fn (PollOption $option, Context $context) => $context->getActor()->can('seeVoteCount', $option->poll)),
             Schema\Integer::make('voteCount')
                 ->visible(fn (PollOption $option, Context $context) => $context->getActor()->can('seeVoteCount', $option->poll))
                 ->get(fn (PollOption $option) => (int) $option->vote_count),
