@@ -38,7 +38,8 @@ class PollGroup extends AbstractModel
 
     public function polls(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(Poll::class, 'poll_group_id');
+        // Without an order, PostgreSQL moves a poll that gets a vote.
+        return $this->hasMany(Poll::class, 'poll_group_id')->orderBy('id');
     }
 
     public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo

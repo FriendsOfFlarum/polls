@@ -146,7 +146,8 @@ class Poll extends AbstractModel
     {
         // chaperone(): each option's `poll` is this poll, not a fresh copy
         // lazy-loaded one option at a time by the policies that read it.
-        return $this->hasMany(PollOption::class)->chaperone('poll');
+        // orderBy(): without it, PostgreSQL moves an option that gets a vote.
+        return $this->hasMany(PollOption::class)->chaperone('poll')->orderBy('id');
     }
 
     /**
