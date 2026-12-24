@@ -306,6 +306,10 @@ class PollResource extends Resource\AbstractDatabaseResource
                 ->nullable(),
             Schema\Boolean::make('publicPoll')
                 ->get(fn (Poll $poll) => $poll->public_poll),
+            // Tells whether there are votes.
+            Schema\Boolean::make('canMakePublic')
+                ->visible(fn (Poll $poll, Context $context) => $context->getActor()->can('edit', $poll) && $context->getActor()->can('seeVoteCount', $poll))
+                ->get(fn (Poll $poll) => $poll->public_poll || (int) $poll->vote_count === 0),
             Schema\Integer::make('voteCount')
                 ->visible(fn (Poll $poll, Context $context) => $context->getActor()->can('seeVoteCount', $poll))
                 ->get(fn (Poll $poll) => (int) $poll->vote_count),

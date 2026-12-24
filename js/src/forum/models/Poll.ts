@@ -49,6 +49,10 @@ export default class Poll extends Model {
     return Model.attribute<boolean>('publicPoll').call(this);
   }
 
+  canMakePublic() {
+    return Model.attribute<boolean | undefined>('canMakePublic').call(this);
+  }
+
   hideVotes() {
     return Model.attribute<boolean>('hideVotes').call(this);
   }

@@ -68,6 +68,27 @@ describe('PollForm', () => {
     expect(out.find('.FieldSet .Checkbox--switch').length).toBeGreaterThanOrEqual(4);
   });
 
+  it('locks the public setting of a private poll that has votes', () => {
+    const input = (attributes: Record<string, unknown>) =>
+      render({ poll: makePoll(attributes) }).rootEl.querySelector('.PollForm-setting--publicPoll input') as HTMLInputElement;
+
+    expect(input({ publicPoll: false, canMakePublic: false }).disabled).toBe(true);
+    expect(input({ publicPoll: false, canMakePublic: true }).disabled).toBe(false);
+    expect((render().rootEl.querySelector('.PollForm-setting--publicPoll input') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('warns before a public poll is made private', () => {
+    const out = render({ poll: makePoll({ publicPoll: true, canMakePublic: true }) });
+    const setting = '.PollForm-setting--publicPoll';
+
+    expect(out).not.toHaveElement(`${setting} .helpText`);
+
+    (out.rootEl.querySelector(`${setting} input`) as HTMLInputElement).checked = false;
+    out.trigger(`${setting} input`, 'change', undefined);
+
+    expect(out).toHaveElement(`${setting} .helpText`);
+  });
+
   it('only asks for a vote cap once several votes are allowed', () => {
     const out = render();
 

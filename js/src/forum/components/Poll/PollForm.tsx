@@ -268,6 +268,21 @@ export default class PollForm extends Component<IPollFormAttrs, PollFormState> {
     );
   }
 
+  canMakePublic(): boolean {
+    const poll = this.state.poll;
+
+    return !poll.exists || poll.canMakePublic() !== false;
+  }
+
+  publicPollHelp(): Mithril.Children {
+    const poll = this.state.poll;
+
+    if (!this.canMakePublic()) return app.translator.trans('fof-polls.forum.modal.public_poll_has_votes');
+    if (poll.exists && poll.publicPoll() && !this.publicPoll()) return app.translator.trans('fof-polls.forum.modal.public_poll_turning_off');
+
+    return null;
+  }
+
   settingItems(): ItemList<Mithril.Children> {
     const items = new ItemList<Mithril.Children>();
 
@@ -277,6 +292,8 @@ export default class PollForm extends Component<IPollFormAttrs, PollFormState> {
         type="switch"
         containerClassName="PollForm-setting PollForm-setting--publicPoll"
         label={app.translator.trans('fof-polls.forum.modal.public_poll_label')}
+        help={this.publicPollHelp()}
+        disabled={!this.canMakePublic() && !this.publicPoll()}
         stream={this.publicPoll}
       />,
       100

@@ -12,6 +12,8 @@
 namespace FoF\Polls\Commands;
 
 use Carbon\Carbon;
+use Flarum\Foundation\ValidationException;
+use Flarum\Locale\TranslatorInterface;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\User\User;
 use FoF\Polls\Events\PollOptionUpdated;
@@ -25,6 +27,7 @@ use FoF\Polls\PollRepository;
 use FoF\Polls\Validators\PollOptionValidator;
 use FoF\Polls\Validators\PollValidator;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -41,6 +44,8 @@ class EditPollHandler
         protected SettingsRepositoryInterface $settings,
         protected PollImageUploader $uploader,
         protected PollImageAuthorizer $images,
+        protected ConnectionInterface $db,
+        protected TranslatorInterface $translator,
     ) {
     }
 
@@ -110,13 +115,20 @@ class EditPollHandler
 
         $this->events->dispatch(new SavingPollAttributes($command->actor, $poll, $attributes, $command->data));
 
-        $poll->save();
+        if ($poll->public_poll) {
+            $this->saveAsPublic($poll);
+        } else {
+            $poll->save();
+        }
 
         // remove options not passed if 2 or more are
         if ($options->isNotEmpty() && $options->count() >= 2) {
             $ids = $options->pluck('id')->whereNotNull()->toArray();
 
-            $poll->options()->whereNotIn('id', $ids)->delete();
+            // Their votes go with them.
+            if ($poll->options()->whereNotIn('id', $ids)->delete()) {
+                $poll->refreshVoteCount()->save();
+            }
         }
 
         // update + add new options
@@ -141,6 +153,30 @@ class EditPollHandler
         $this->uploader->deleteUnused(array_diff($currentImages, $keptImages));
 
         return $poll;
+    }
+
+    /**
+     * The people who voted in a private poll weren't told their choice would
+     * be visible.
+     *
+     * @throws ValidationException
+     */
+    protected function saveAsPublic(Poll $poll): void
+    {
+        $this->db->transaction(function () use ($poll) {
+            $this->polls->lock($poll->id);
+
+            // Another edit can have made it private since $poll was loaded.
+            $wasPublic = $this->polls->findOrFail($poll->id)->public_poll;
+
+            if (!$wasPublic && $poll->votes()->exists()) {
+                throw new ValidationException([
+                    'publicPoll' => $this->translator->trans('fof-polls.forum.modal.public_poll_error'),
+                ]);
+            }
+
+            $poll->save();
+        });
     }
 
     protected function assertCanUseNewImages(User $actor, array $currentImages, mixed $pollImage, Collection $optionsData): void

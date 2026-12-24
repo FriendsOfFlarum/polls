@@ -66,7 +66,7 @@ return [
         if ($pollIds !== []) {
             $db->transaction(function () use ($db, $duplicates, $recount, $pollIds, $votedPollIds, $optionIds) {
                 // Keeps votes out until the totals are right. Has to come
-                // first, as in MultipleVotesPollHandler::lock().
+                // first, as in PollRepository::lock().
                 foreach (array_chunk($pollIds, 500) as $ids) {
                     $polls = $db->table('polls')->whereIn('id', $ids);
 
