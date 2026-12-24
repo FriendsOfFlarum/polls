@@ -13,6 +13,7 @@ namespace FoF\Polls\Commands;
 
 use Flarum\Foundation\ValidationException;
 use Flarum\User\Exception\PermissionDeniedException;
+use Flarum\User\User;
 use FoF\Polls\Events\PollVotesChanged;
 use FoF\Polls\Events\PollWasVoted;
 use FoF\Polls\Poll;
@@ -23,6 +24,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Validation\Factory;
 
 class MultipleVotesPollHandler
@@ -38,13 +40,53 @@ class MultipleVotesPollHandler
     public function handle(MultipleVotesPoll $command): Poll
     {
         $actor = $command->actor;
-        $data = $command->data;
 
-        $poll = $this->polls->findOrFail($command->pollId, $actor);
+        [$poll, $votes, $votedOptionIds, $unvotedOptionIds] = $this->db->transaction(function () use ($command, $actor) {
+            $this->lock($command->pollId);
 
-        $actor->assertCan('vote', $poll);
+            $poll = $this->polls->findOrFail($command->pollId, $actor);
 
-        $optionIds = Arr::get($data, 'optionIds');
+            $actor->assertCan('vote', $poll);
+
+            return [$poll, ...$this->castVotes($poll, $actor, Arr::get($command->data, 'optionIds'))];
+        });
+
+        // Legacy event for backward compatibility with single-vote polls. Can be removed in breaking release.
+        $firstVote = $votes->first();
+
+        if (!$poll->allow_multiple_votes && $firstVote instanceof PollVote) {
+            $this->events->dispatch(new PollWasVoted($actor, $poll, $firstVote, $unvotedOptionIds->isNotEmpty() && $votedOptionIds->isNotEmpty()));
+        }
+
+        $this->events->dispatch(new PollVotesChanged($actor, $poll, $unvotedOptionIds, $votedOptionIds));
+
+        return $poll;
+    }
+
+    /**
+     * Makes votes in the same poll wait for each other, so the vote limit and
+     * the counts hold. It has to be the transaction's first query, and read
+     * nothing else: MySQL and MariaDB would show the rest of the transaction
+     * the votes as they were before the wait.
+     */
+    protected function lock(int $pollId): void
+    {
+        $query = $this->polls->query()->whereKey($pollId)->toBase();
+
+        // SQLite has no row locks, and fails a transaction that reads before
+        // another one writes. Starting with a write makes it wait instead.
+        if ($this->db->connection()->getDriverName() === 'sqlite') {
+            $query->update(['vote_count' => $this->db->raw('vote_count')]);
+        } else {
+            $query->lockForUpdate()->value('id');
+        }
+    }
+
+    /**
+     * @return array{Collection<int, PollVote>, SupportCollection<int, int>, SupportCollection<int, int>} The actor's votes, and the IDs of the options voted for and withdrawn from.
+     */
+    protected function castVotes(Poll $poll, User $actor, mixed $optionIds): array
+    {
         $options = $poll->options;
         $myVotes = $poll->myVotes($actor)->get();
 
@@ -54,75 +96,51 @@ class MultipleVotesPollHandler
             $maxVotes = $options->count();
         }
 
-        $this->validateInput($optionIds, $maxVotes, $options);
+        $optionIds = $this->validateInput($optionIds, $maxVotes, $options);
 
         if ($this->isChangingVotes($optionIds, $myVotes->pluck('option_id')->toArray())) {
             $actor->assertCan('changeVote', $poll);
         }
 
-        $deletedVotes = $myVotes->filter(function ($vote) use ($optionIds) {
-            return $vote instanceof PollVote && !in_array((string) $vote->option_id, $optionIds);
-        });
-        $newOptionIds = collect((array) $optionIds)->filter(function ($optionId) use ($myVotes) {
-            return !$myVotes->contains('option_id', $optionId);
-        });
+        $deletedVotes = $myVotes->whereNotIn('option_id', $optionIds);
+        $newOptionIds = collect($optionIds)->diff($myVotes->pluck('option_id'))->values();
 
-        $this->db->transaction(function () use ($myVotes, $newOptionIds, $deletedVotes, $poll, $actor, $options) {
-            // Unvote options
-            if ($deletedVotes->isNotEmpty()) {
-                $poll->myVotes($actor)->whereIn('id', $deletedVotes->pluck('id'))->delete();
-                $deletedVotes->each->unsetRelation('option');
-
-                $myVotes->forget($deletedVotes->pluck('id')->toArray());
-            }
-
-            // Vote options
-            $newOptionIds->each(function ($optionId) use ($myVotes, $poll, $actor) {
-                $vote = $poll->votes()->create([
-                    'user_id'   => $actor->id,
-                    'option_id' => $optionId,
-                ]);
-
-                $myVotes->push($vote);
-            });
-
-            // Update vote counts of options & poll
-            $changedOptionIds = array_merge(
-                $deletedVotes->pluck('option_id')->toArray(),
-                $newOptionIds->toArray()
-            );
-
-            // One grouped count, rather than a query per changed option.
-            $counts = PollVote::query()
-                ->whereIn('option_id', $changedOptionIds)
-                ->groupBy('option_id')
-                ->selectRaw('option_id, count(*) as vote_count')
-                ->pluck('vote_count', 'option_id');
-
-            foreach ($options->whereIn('id', $changedOptionIds) as $opt) {
-                if ($opt instanceof PollOption) {
-                    $opt->vote_count = (int) ($counts[$opt->id] ?? 0);
-                    $opt->save();
-                }
-            }
-
-            if ($deletedVotes->isNotEmpty() || $newOptionIds->isNotEmpty()) {
-                $poll->refreshVoteCount()->save();
-            }
-        });
-
-        $deletedVoteOptions = $options->whereIn('id', $deletedVotes->pluck('option_id'));
-
-        // Legacy event for backward compatibility with single-vote polls. Can be removed in breaking release.
-        $firstVote = $myVotes->first();
-
-        if (!$poll->allow_multiple_votes && $firstVote instanceof PollVote) {
-            $this->events->dispatch(new PollWasVoted($actor, $poll, $firstVote, !$deletedVotes->isEmpty() && !$newOptionIds->isEmpty()));
+        if ($deletedVotes->isNotEmpty()) {
+            $poll->myVotes($actor)->whereIn('id', $deletedVotes->modelKeys())->delete();
         }
 
-        $this->events->dispatch(new PollVotesChanged($actor, $poll, $deletedVoteOptions->pluck('id'), $newOptionIds));
+        $votes = $myVotes->except($deletedVotes->modelKeys())->values();
 
-        return $poll;
+        foreach ($newOptionIds as $optionId) {
+            $votes->push($poll->votes()->create([
+                'user_id'   => $actor->id,
+                'option_id' => $optionId,
+            ]));
+        }
+
+        $changedOptions = $options->whereIn('id', $newOptionIds->concat($deletedVotes->pluck('option_id')));
+
+        // One grouped count, rather than a query per changed option.
+        $counts = PollVote::query()
+            ->whereIn('option_id', $changedOptions->modelKeys())
+            ->groupBy('option_id')
+            ->selectRaw('option_id, count(*) as vote_count')
+            ->pluck('vote_count', 'option_id');
+
+        foreach ($changedOptions as $option) {
+            $option->vote_count = (int) ($counts[$option->id] ?? 0);
+            $option->save();
+        }
+
+        if ($deletedVotes->isNotEmpty() || $newOptionIds->isNotEmpty()) {
+            $poll->refreshVoteCount()->save();
+        }
+
+        return [
+            $votes,
+            $newOptionIds,
+            $options->whereIn('id', $deletedVotes->pluck('option_id'))->toBase()->map(fn (PollOption $option): int => $option->id)->values(),
+        ];
     }
 
     protected function isChangingVotes(array $optionIds, array $myVotes): bool
@@ -143,8 +161,22 @@ class MultipleVotesPollHandler
         return count($myVotes) !== 0 && !$same;
     }
 
-    protected function validateInput(?array $optionIds, int $maxVotes, Collection $options): void
+    /**
+     * @throws ValidationException
+     *
+     * @return int[] The option IDs, each once.
+     */
+    protected function validateInput(mixed $optionIds, int $maxVotes, Collection $options): array
     {
+        // API clients send IDs as strings or integers. Null fails the rules
+        // below, which Laravel would skip for a blank string.
+        $optionIds = is_array($optionIds)
+            ? array_values(array_unique(array_map(
+                fn ($id) => is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null,
+                $optionIds
+            )))
+            : null;
+
         $validator = $this->validation->make([
             'options' => $optionIds,
         ], [
@@ -153,12 +185,8 @@ class MultipleVotesPollHandler
                 'array',
                 'max:'.$maxVotes,
                 function ($attribute, $value, $fail) use ($options) {
-                    if (is_array($value)) {
-                        foreach ($value as $optionId) {
-                            if (!$options->contains('id', $optionId)) {
-                                $fail('Invalid option ID.');
-                            }
-                        }
+                    if (is_array($value) && array_diff($value, $options->modelKeys())) {
+                        $fail('Invalid option ID.');
                     }
                 },
             ],
@@ -167,5 +195,7 @@ class MultipleVotesPollHandler
         if ($validator->fails()) {
             throw new ValidationException(['options' => $validator->getMessageBag()->first('options')]);
         }
+
+        return $optionIds;
     }
 }

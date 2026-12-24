@@ -207,6 +207,7 @@ For extension developers, in `FoF\Polls\Events`:
 - **`PollWasCreated`** — dispatched once the poll and its options are saved. Earlier releases dispatched it before the options were saved, so `PollOptionCreated` now fires first.
 - **`PollWasEdited`** — dispatched once an edit is saved, options included. Carries the actor, the poll and the request data.
 - **`PollWasDeleted`** — dispatched after a poll is deleted through the API. The row is gone, but the model keeps its attributes.
+- **`PollWasVoted`** — for polls that allow one vote. Carries the new vote after a change, and isn't dispatched when a vote is withdrawn: listen for `PollVotesChanged` for that. Earlier releases passed the old vote in both cases.
 - **`PollVotesChanged`** — `unvotedOptionIds` now holds the option ids. Earlier releases passed nulls.
 - **`DeletingPollGroup` / `DeletedPollGroup`** — now dispatched when a group is deleted through the API. Earlier releases never dispatched them there.
 
