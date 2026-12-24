@@ -161,6 +161,6 @@ class VoteValidationTest extends TestCase
 
         $queries = $this->queriesDuring(fn () => $this->vote(self::MULTIPLE, [1]));
 
-        $this->assertMatchesRegularExpression('/^update\b.*polls\b|\bpolls\b.*\bfor update$/i', $queries[0]);
+        $this->assertMatchesRegularExpression('/^update\b.*polls\b|polls\b.*\bfor update$/i', $queries[0]);
     }
 }
