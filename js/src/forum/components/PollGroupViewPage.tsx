@@ -33,6 +33,7 @@ export default class PollGroupViewPage extends Page<IPageAttrs> {
       return;
     }
 
+    const page = app.current;
     const id = m.route.param('id');
     const cached = app.store.getById<PollGroup>('poll_groups', id);
 
@@ -46,6 +47,8 @@ export default class PollGroupViewPage extends Page<IPageAttrs> {
 
     app.store.find<PollGroup>('poll_groups', id).then(
       (pollGroup) => {
+        if (app.current !== page) return;
+
         this.pollGroup = pollGroup;
         this.loading = false;
         app.setTitle(pollGroup.name());

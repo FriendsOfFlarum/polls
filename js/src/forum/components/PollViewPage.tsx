@@ -33,6 +33,7 @@ export default class PollViewPage extends Page<IPageAttrs> {
       return;
     }
 
+    const page = app.current;
     const id = m.route.param('id');
     const cached = app.store.getById<PollModel>('polls', id);
 
@@ -47,6 +48,8 @@ export default class PollViewPage extends Page<IPageAttrs> {
 
     app.store.find<PollModel>('polls', id).then(
       (poll) => {
+        if (app.current !== page) return;
+
         this.poll = poll;
         this.loading = false;
         this.setCurrent(poll);

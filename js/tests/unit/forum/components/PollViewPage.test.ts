@@ -1,6 +1,7 @@
 import mq from 'mithril-query';
 import app from 'flarum/forum/app';
 import RequestError from 'flarum/common/utils/RequestError';
+import PageState from 'flarum/common/states/PageState';
 import { jest } from '@jest/globals';
 import bootstrapForum from '../../../bootstrap';
 import { makeOption, makePoll } from '../../../factory';
@@ -108,6 +109,21 @@ describe('PollViewPage', () => {
 
     expect(out).toHaveElement('.Poll .PollOption');
   });
+
+  it('leaves the title alone when the poll arrives after the visitor has left', async () => {
+    const record = makePoll({}, [makeOption(), makeOption()]);
+    let respond: (loaded: unknown) => void;
+    find.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
+    routeTo('99999');
+
+    mq(PollViewPage, {});
+    app.current = new PageState(null);
+    app.setTitle('Another page');
+    respond!(record);
+    await settle();
+
+    expect(app.title).toBe('Another page');
+  });
 });
 
 describe('PollGroupViewPage', () => {
@@ -199,5 +215,20 @@ describe('PollGroupViewPage', () => {
     out.redraw();
 
     expect(out).toHaveElement('.PollGroupListItem');
+  });
+
+  it('leaves the title alone when the group arrives after the visitor has left', async () => {
+    const record = makeGroup('903', [makePoll({}, [makeOption(), makeOption()]).id()!]);
+    let respond: (loaded: unknown) => void;
+    find.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
+    routeTo('99999');
+
+    mq(PollGroupViewPage, {});
+    app.current = new PageState(null);
+    app.setTitle('Another page');
+    respond!(record);
+    await settle();
+
+    expect(app.title).toBe('Another page');
   });
 });
