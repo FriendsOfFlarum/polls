@@ -93,7 +93,7 @@ class Poll extends AbstractModel
             'public_poll'          => $publicPoll,
             'allow_multiple_votes' => $allowMultipleVotes,
             'max_votes'            => max(0, (int) $maxVotes),
-            'hide_votes'           => $hideVotes,
+            'hide_votes'           => (bool) $hideVotes,
             'allow_change_vote'    => $allowChangeVote,
         ];
 
