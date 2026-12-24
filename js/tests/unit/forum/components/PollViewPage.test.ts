@@ -111,4 +111,32 @@ describe('PollGroupViewPage', () => {
     expect(out).toHaveElement('.PollGroupListItem');
     expect(out).not.toHaveElement('.LoadingIndicator');
   });
+
+  it('shows the group the server preloaded without requesting it again', () => {
+    const poll = makePoll({}, [makeOption(), makeOption()]);
+    const group = makeGroup('902', [poll.id()!]);
+    const preloaded = jest.spyOn(app, 'preloadedApiDocument').mockReturnValue(group as any);
+    routeTo(group.id()!);
+
+    const out = mq(PollGroupViewPage, {});
+
+    expect(find).not.toHaveBeenCalled();
+    expect(out).toHaveElement('.PollGroupListItem');
+
+    preloaded.mockRestore();
+  });
+
+  it('says so when the group cannot be loaded, instead of loading forever', async () => {
+    const error = new RequestError(404, null, {} as any, {} as any);
+    error.alert = { type: 'error', content: 'The requested resource was not found.' } as any;
+    find.mockImplementation(() => Promise.reject(error));
+    routeTo('99999');
+
+    const out = mq(PollGroupViewPage, {});
+    await new Promise((resolve) => setTimeout(resolve));
+    out.redraw();
+
+    expect(out).not.toHaveElement('.LoadingIndicator');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
 });

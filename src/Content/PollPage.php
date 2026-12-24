@@ -18,6 +18,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 
 class PollPage
 {
+    protected string $resource = 'polls';
+
     public function __construct(
         protected Client $api,
     ) {
@@ -31,7 +33,7 @@ class PollPage
             json: $this->api
                 ->withoutErrorHandling()
                 ->withParentRequest($request)
-                ->get("/polls/$id")
+                ->get("/$this->resource/$id")
                 ->getBody(),
             associative: false,
         );
