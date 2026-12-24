@@ -41,6 +41,8 @@ export default class PollForm extends Component<IPollFormAttrs, PollFormState> {
     endDateField(): Mithril.Children;
     endDateHelp(): Mithril.Children;
     settingsField(): Mithril.Children;
+    canMakePublic(): boolean;
+    publicPollHelp(): Mithril.Children;
     settingItems(): ItemList<Mithril.Children>;
     submitItems(): ItemList<Mithril.Children>;
     publishSplitButton(): Mithril.Children;

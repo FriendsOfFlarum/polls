@@ -14,6 +14,7 @@ export default class Poll extends Model {
     hasEnded(): boolean;
     endDate(): Date | null | undefined;
     publicPoll(): boolean;
+    canMakePublic(): boolean | undefined;
     hideVotes(): boolean;
     allowChangeVote(): boolean;
     allowMultipleVotes(): boolean;
