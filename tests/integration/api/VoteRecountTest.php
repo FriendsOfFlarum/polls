@@ -20,10 +20,6 @@ use FoF\Polls\PollVote;
 use FoF\Polls\Tests\integration\InspectsQueries;
 use PHPUnit\Framework\Attributes\Test;
 
-/**
- * Recounting votes after a vote: one grouped count for every option the vote
- * changed, and the counts pushed to other viewers are the new ones.
- */
 class VoteRecountTest extends TestCase
 {
     use InspectsQueries;
@@ -82,29 +78,5 @@ class VoteRecountTest extends TestCase
 
         $this->assertEquals([1 => 2, 2 => 1, 3 => 1, 4 => 1], array_map('intval', PollOption::query()->where('poll_id', 1)->pluck('vote_count', 'id')->all()));
         $this->assertSame(5, (int) Poll::query()->find(1)->vote_count);
-    }
-
-    #[Test]
-    public function other_viewers_are_pushed_the_new_counts()
-    {
-        $pusher = new class() {
-            public array $triggered = [];
-
-            public function trigger(string $channel, string $event, array $data): void
-            {
-                $this->triggered[] = compact('channel', 'event', 'data');
-            }
-        };
-
-        // The handler pushes only when a Pusher class exists.
-        class_alias(get_class($pusher), 'Pusher');
-        $this->app()->getContainer()->instance('Pusher', $pusher);
-
-        $this->voteForEveryOption();
-
-        $this->assertCount(1, $pusher->triggered);
-        $this->assertSame('updatedPollOptions', $pusher->triggered[0]['event']);
-        $this->assertSame(5, (int) $pusher->triggered[0]['data']['pollVoteCount']);
-        $this->assertEquals([1 => 2, 2 => 1, 3 => 1, 4 => 1], array_map('intval', $pusher->triggered[0]['data']['options']));
     }
 }

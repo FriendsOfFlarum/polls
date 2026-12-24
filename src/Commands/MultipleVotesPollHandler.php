@@ -11,9 +11,7 @@
 
 namespace FoF\Polls\Commands;
 
-use Flarum\Foundation\ErrorHandling\Reporter;
 use Flarum\Foundation\ValidationException;
-use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\User\Exception\PermissionDeniedException;
 use FoF\Polls\Events\PollVotesChanged;
 use FoF\Polls\Events\PollWasVoted;
@@ -21,7 +19,6 @@ use FoF\Polls\Poll;
 use FoF\Polls\PollOption;
 use FoF\Polls\PollRepository;
 use FoF\Polls\PollVote;
-use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,7 +27,7 @@ use Illuminate\Validation\Factory;
 
 class MultipleVotesPollHandler
 {
-    public function __construct(private PollRepository $polls, private Dispatcher $events, private SettingsRepositoryInterface $settings, private Container $container, private Factory $validation, private DatabaseManager $db)
+    public function __construct(private PollRepository $polls, private Dispatcher $events, private Factory $validation, private DatabaseManager $db)
     {
     }
 
@@ -95,8 +92,7 @@ class MultipleVotesPollHandler
                 $newOptionIds->toArray()
             );
 
-            // One count for every changed option, set on the options already
-            // loaded, so the counts pushed below are the new ones.
+            // One grouped count, rather than a query per changed option.
             $counts = PollVote::query()
                 ->whereIn('option_id', $changedOptionIds)
                 ->groupBy('option_id')
@@ -115,7 +111,6 @@ class MultipleVotesPollHandler
             }
         });
 
-        $currentVoteOptions = $options->whereIn('id', $myVotes->pluck('option_id'))->except($deletedVotes->pluck('option_id')->toArray());
         $deletedVoteOptions = $options->whereIn('id', $deletedVotes->pluck('option_id'));
 
         // Legacy event for backward compatibility with single-vote polls. Can be removed in breaking release.
@@ -127,77 +122,7 @@ class MultipleVotesPollHandler
 
         $this->events->dispatch(new PollVotesChanged($actor, $poll, $deletedVoteOptions->pluck('id'), $newOptionIds));
 
-        try {
-            $changedOptionsIds = $currentVoteOptions->concat($deletedVoteOptions)->pluck('id');
-            $changedOptions = $options->whereIn('id', $changedOptionsIds);
-
-            $this->pushUpdatedOptions($poll, $changedOptions);
-        } catch (\Exception $e) {
-            // We don't want to display an error to the user if the websocket functionality fails.
-            $reporters = resolve('container')->tagged(Reporter::class);
-
-            foreach ($reporters as $reporter) {
-                $reporter->report($e);
-            }
-        }
-
         return $poll;
-    }
-
-    /**
-     * Pushes an updated option through websocket.
-     *
-     * @param \Illuminate\Support\Collection $options
-     */
-    public function pushUpdatedOptions(Poll $poll, $options): void
-    {
-        if ($pusher = $this->getPusher()) {
-            $pusher->trigger('public', 'updatedPollOptions', [
-                'pollId'          => $poll->id,
-                'pollVoteCount'   => $poll->vote_count,
-                'options'         => $options->pluck('vote_count', 'id')->toArray(),
-            ]);
-        }
-    }
-
-    private function getPusher(): object|false
-    {
-        return self::pusher($this->container, $this->settings);
-    }
-
-    public static function pusher(Container $container, SettingsRepositoryInterface $settings): object|false
-    {
-        if (!class_exists(\Pusher::class)) {
-            return false;
-        }
-
-        if ($container->bound(\Pusher::class)) {
-            return $container->make(\Pusher::class);
-        } else {
-            $options = [];
-
-            if ($cluster = $settings->get('flarum-pusher.app_cluster')) {
-                $options['cluster'] = $cluster;
-            }
-
-            $appKey = $settings->get('flarum-pusher.app_key');
-            $appSecret = $settings->get('flarum-pusher.app_secret');
-            $appId = $settings->get('flarum-pusher.app_id');
-
-            // Don't create a Pusher instance if we don't have the required credentials.
-            // This is to prevent errors when e.g. the Pusher extension is disabled, since Pusher seems
-            // to throw a deprecated warning when trying to create a hash from a null secret.
-            if (!$appKey || !$appSecret || !$appId) {
-                return false;
-            }
-
-            return new \Pusher(
-                $appKey,
-                $appSecret,
-                $appId,
-                $options
-            );
-        }
     }
 
     protected function isChangingVotes(array $optionIds, array $myVotes): bool
