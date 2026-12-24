@@ -1,17 +1,6 @@
-import app from 'flarum/forum/app';
-
 import { extend } from 'flarum/common/extend';
 import CommentPost from 'flarum/forum/components/CommentPost';
-import DiscussionPage from 'flarum/forum/components/DiscussionPage';
-import Poll from './models/Poll';
-import PollOption from './models/PollOption';
 import PostPoll from './components/PostPoll';
-
-interface PusherPollDto {
-  pollId: string;
-  pollVoteCount: number;
-  options: { [key: string]: number };
-}
 
 export default () => {
   extend(CommentPost.prototype, 'content', function (content) {
@@ -41,49 +30,5 @@ export default () => {
 
       return JSON.stringify(checks);
     });
-  });
-
-  extend(DiscussionPage.prototype, 'oncreate', function () {
-    // @ts-ignore
-    if (app.pusher) {
-      // @ts-ignore
-      app.pusher.then((binding) => {
-        binding.channels.main.bind('updatedPollOptions', (data: PusherPollDto) => {
-          const poll = app.store.getById<Poll>('polls', data['pollId']);
-
-          if (poll) {
-            poll.pushAttributes({
-              voteCount: data['pollVoteCount'],
-            });
-
-            // The option update below redraws.
-          }
-
-          const changedOptions = data['options'];
-
-          for (const optionId in changedOptions) {
-            const option = app.store.getById<PollOption>('poll_options', optionId);
-
-            if (option && option.voteCount() !== undefined) {
-              option.pushAttributes({
-                voteCount: changedOptions[optionId],
-              });
-            }
-          }
-
-          m.redraw();
-        });
-      });
-    }
-  });
-
-  extend(DiscussionPage.prototype, 'onremove', function () {
-    // @ts-ignore
-    if (app.pusher) {
-      // @ts-ignore
-      app.pusher.then((binding) => {
-        binding.channels.main.unbind('updatedPollOptions');
-      });
-    }
   });
 };
