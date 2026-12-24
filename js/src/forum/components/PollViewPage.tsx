@@ -53,6 +53,8 @@ export default class PollViewPage extends Page<IPageAttrs> {
         m.redraw();
       },
       (error) => {
+        if (error instanceof RequestError && [403, 404].includes(error.status)) this.poll = null;
+
         this.loadError = error;
         this.loading = false;
         m.redraw();

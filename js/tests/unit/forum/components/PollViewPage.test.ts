@@ -23,6 +23,17 @@ function routeTo(id: string): void {
   m.route.param = ((key: string) => (key === 'id' ? id : undefined)) as any;
 }
 
+function requestError(status: number): RequestError {
+  const error = new RequestError(status, null, {} as any, {} as any);
+  error.alert = { type: 'error', content: 'The requested resource was not found.' } as any;
+
+  return error;
+}
+
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve));
+}
+
 describe('PollViewPage', () => {
   it('refetches a poll that was cached without its options', () => {
     const poll = makePoll({}, []);
@@ -60,17 +71,42 @@ describe('PollViewPage', () => {
   });
 
   it('says so when the poll cannot be loaded, instead of loading forever', async () => {
-    const error = new RequestError(404, null, {} as any, {} as any);
-    error.alert = { type: 'error', content: 'The requested resource was not found.' } as any;
-    find.mockImplementation(() => Promise.reject(error));
+    find.mockImplementation(() => Promise.reject(requestError(404)));
     routeTo('99999');
 
     const out = mq(PollViewPage, {});
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
     out.redraw();
 
     expect(out).not.toHaveElement('.LoadingIndicator');
     expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([403, 404])('replaces a cached poll with the error message on a %i', async (status) => {
+    const record = makePoll({}, [makeOption(), makeOption()]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollViewPage, {});
+    expect(out).toHaveElement('.Poll .PollOption');
+
+    await settle();
+    out.redraw();
+
+    expect(out).not.toHaveElement('.Poll .PollOption');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([0, 500])('keeps showing a cached poll when the request fails with a %i', async (status) => {
+    const record = makePoll({}, [makeOption(), makeOption()]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollViewPage, {});
+    await settle();
+    out.redraw();
+
+    expect(out).toHaveElement('.Poll .PollOption');
   });
 });
 
@@ -127,16 +163,41 @@ describe('PollGroupViewPage', () => {
   });
 
   it('says so when the group cannot be loaded, instead of loading forever', async () => {
-    const error = new RequestError(404, null, {} as any, {} as any);
-    error.alert = { type: 'error', content: 'The requested resource was not found.' } as any;
-    find.mockImplementation(() => Promise.reject(error));
+    find.mockImplementation(() => Promise.reject(requestError(404)));
     routeTo('99999');
 
     const out = mq(PollGroupViewPage, {});
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
     out.redraw();
 
     expect(out).not.toHaveElement('.LoadingIndicator');
     expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([403, 404])('replaces a cached group with the error message on a %i', async (status) => {
+    const record = makeGroup('903', [makePoll({}, [makeOption(), makeOption()]).id()!]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollGroupViewPage, {});
+    expect(out).toHaveElement('.PollGroupListItem');
+
+    await settle();
+    out.redraw();
+
+    expect(out).not.toHaveElement('.PollGroupListItem');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([0, 500])('keeps showing a cached group when the request fails with a %i', async (status) => {
+    const record = makeGroup('903', [makePoll({}, [makeOption(), makeOption()]).id()!]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollGroupViewPage, {});
+    await settle();
+    out.redraw();
+
+    expect(out).toHaveElement('.PollGroupListItem');
   });
 });
