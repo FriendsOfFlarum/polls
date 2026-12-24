@@ -71,6 +71,14 @@ class PollPageTest extends TestCase
     }
 
     #[Test]
+    public function a_missing_poll_is_reported_as_not_found()
+    {
+        $body = $this->send($this->request('GET', '/polls/view/99999'))->getBody()->getContents();
+
+        $this->assertStringContainsString('"code":"not_found"', $body);
+    }
+
+    #[Test]
     public function a_direct_visit_preloads_the_poll_with_its_options()
     {
         $body = $this->send($this->request('GET', '/polls/view/1'))->getBody()->getContents();

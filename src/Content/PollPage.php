@@ -13,8 +13,10 @@ namespace FoF\Polls\Content;
 
 use Flarum\Api\Client;
 use Flarum\Frontend\Document;
+use Flarum\Http\Exception\RouteNotFoundException;
 use Illuminate\Support\Arr;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Tobyz\JsonApiServer\Exception\ResourceNotFoundException;
 
 class PollPage
 {
@@ -29,14 +31,16 @@ class PollPage
     {
         $id = Arr::get($request->getQueryParams(), 'id');
 
-        $document->payload['apiDocument'] = json_decode(
-            json: $this->api
+        try {
+            $response = $this->api
                 ->withoutErrorHandling()
                 ->withParentRequest($request)
-                ->get("/$this->resource/$id")
-                ->getBody(),
-            associative: false,
-        );
+                ->get("/$this->resource/$id");
+        } catch (ResourceNotFoundException) {
+            throw new RouteNotFoundException();
+        }
+
+        $document->payload['apiDocument'] = json_decode($response->getBody());
 
         return $document;
     }

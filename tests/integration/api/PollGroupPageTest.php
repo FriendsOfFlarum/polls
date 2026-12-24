@@ -73,6 +73,14 @@ class PollGroupPageTest extends TestCase
     }
 
     #[Test]
+    public function a_missing_group_is_reported_as_not_found()
+    {
+        $body = $this->send($this->request('GET', '/polls/groups/99999', ['authenticatedAs' => 3]))->getBody()->getContents();
+
+        $this->assertStringContainsString('"code":"not_found"', $body);
+    }
+
+    #[Test]
     public function a_direct_visit_preloads_the_group_with_its_polls_and_options()
     {
         $body = $this->send($this->request('GET', '/polls/groups/1', ['authenticatedAs' => 3]))->getBody()->getContents();
