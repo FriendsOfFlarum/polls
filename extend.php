@@ -27,7 +27,7 @@ return [
         ->css(__DIR__.'/resources/less/forum.less')
         ->route('/polls', 'fof.polls.showcase')
         ->route('/polls/all', 'fof.polls.list', Content\PollsDirectory::class)
-        ->route('/polls/view/{id}', 'fof.poll.view')
+        ->route('/polls/view/{id}', 'fof.poll.view', Content\PollPage::class)
         ->route('/polls/composer', 'fof.polls.composer')
         ->jsDirectory(__DIR__.'/js/dist/forum'),
 
@@ -231,7 +231,7 @@ return [
                 (new Extend\Frontend('forum'))
                     ->route('/polls/groups/composer', 'fof.polls.groups.composer')
                     ->route('/polls/groups', 'fof.polls.groups.list')
-                    ->route('/polls/groups/{id}', 'fof.polls.groups.view'),
+                    ->route('/polls/groups/{id}', 'fof.polls.groups.view', Content\PollGroupPage::class),
             ];
         })
         // flarum/tags: its policy reads a discussion's tags on every permission

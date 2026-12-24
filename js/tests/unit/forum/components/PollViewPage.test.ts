@@ -1,5 +1,7 @@
 import mq from 'mithril-query';
 import app from 'flarum/forum/app';
+import RequestError from 'flarum/common/utils/RequestError';
+import PageState from 'flarum/common/states/PageState';
 import { jest } from '@jest/globals';
 import bootstrapForum from '../../../bootstrap';
 import { makeOption, makePoll } from '../../../factory';
@@ -20,6 +22,17 @@ afterEach(() => find.mockRestore());
 
 function routeTo(id: string): void {
   m.route.param = ((key: string) => (key === 'id' ? id : undefined)) as any;
+}
+
+function requestError(status: number): RequestError {
+  const error = new RequestError(status, null, {} as any, {} as any);
+  error.alert = { type: 'error', content: 'The requested resource was not found.' } as any;
+
+  return error;
+}
+
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve));
 }
 
 describe('PollViewPage', () => {
@@ -43,6 +56,73 @@ describe('PollViewPage', () => {
     const out = mq(PollViewPage, {});
 
     expect(out).toHaveElement('.Poll .PollOption');
+  });
+
+  it('shows the poll the server preloaded without requesting it again', () => {
+    const poll = makePoll({}, [makeOption(), makeOption()]);
+    const preloaded = jest.spyOn(app, 'preloadedApiDocument').mockReturnValue(poll as any);
+    routeTo(poll.id()!);
+
+    const out = mq(PollViewPage, {});
+
+    expect(find).not.toHaveBeenCalled();
+    expect(out).toHaveElement('.Poll .PollOption');
+
+    preloaded.mockRestore();
+  });
+
+  it('says so when the poll cannot be loaded, instead of loading forever', async () => {
+    find.mockImplementation(() => Promise.reject(requestError(404)));
+    routeTo('99999');
+
+    const out = mq(PollViewPage, {});
+    await settle();
+    out.redraw();
+
+    expect(out).not.toHaveElement('.LoadingIndicator');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([403, 404])('replaces a cached poll with the error message on a %i', async (status) => {
+    const record = makePoll({}, [makeOption(), makeOption()]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollViewPage, {});
+    expect(out).toHaveElement('.Poll .PollOption');
+
+    await settle();
+    out.redraw();
+
+    expect(out).not.toHaveElement('.Poll .PollOption');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([0, 500])('keeps showing a cached poll when the request fails with a %i', async (status) => {
+    const record = makePoll({}, [makeOption(), makeOption()]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollViewPage, {});
+    await settle();
+    out.redraw();
+
+    expect(out).toHaveElement('.Poll .PollOption');
+  });
+
+  it('leaves the title alone when the poll arrives after the visitor has left', async () => {
+    const record = makePoll({}, [makeOption(), makeOption()]);
+    let respond: (loaded: unknown) => void;
+    find.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
+    routeTo('99999');
+
+    mq(PollViewPage, {});
+    app.current = new PageState(null);
+    app.setTitle('Another page');
+    respond!(record);
+    await settle();
+
+    expect(app.title).toBe('Another page');
   });
 });
 
@@ -82,5 +162,73 @@ describe('PollGroupViewPage', () => {
 
     expect(out).toHaveElement('.PollGroupListItem');
     expect(out).not.toHaveElement('.LoadingIndicator');
+  });
+
+  it('shows the group the server preloaded without requesting it again', () => {
+    const poll = makePoll({}, [makeOption(), makeOption()]);
+    const group = makeGroup('902', [poll.id()!]);
+    const preloaded = jest.spyOn(app, 'preloadedApiDocument').mockReturnValue(group as any);
+    routeTo(group.id()!);
+
+    const out = mq(PollGroupViewPage, {});
+
+    expect(find).not.toHaveBeenCalled();
+    expect(out).toHaveElement('.PollGroupListItem');
+
+    preloaded.mockRestore();
+  });
+
+  it('says so when the group cannot be loaded, instead of loading forever', async () => {
+    find.mockImplementation(() => Promise.reject(requestError(404)));
+    routeTo('99999');
+
+    const out = mq(PollGroupViewPage, {});
+    await settle();
+    out.redraw();
+
+    expect(out).not.toHaveElement('.LoadingIndicator');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([403, 404])('replaces a cached group with the error message on a %i', async (status) => {
+    const record = makeGroup('903', [makePoll({}, [makeOption(), makeOption()]).id()!]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollGroupViewPage, {});
+    expect(out).toHaveElement('.PollGroupListItem');
+
+    await settle();
+    out.redraw();
+
+    expect(out).not.toHaveElement('.PollGroupListItem');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
+  });
+
+  it.each([0, 500])('keeps showing a cached group when the request fails with a %i', async (status) => {
+    const record = makeGroup('903', [makePoll({}, [makeOption(), makeOption()]).id()!]);
+    find.mockImplementation(() => Promise.reject(requestError(status)));
+    routeTo(record.id()!);
+
+    const out = mq(PollGroupViewPage, {});
+    await settle();
+    out.redraw();
+
+    expect(out).toHaveElement('.PollGroupListItem');
+  });
+
+  it('leaves the title alone when the group arrives after the visitor has left', async () => {
+    const record = makeGroup('903', [makePoll({}, [makeOption(), makeOption()]).id()!]);
+    let respond: (loaded: unknown) => void;
+    find.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
+    routeTo('99999');
+
+    mq(PollGroupViewPage, {});
+    app.current = new PageState(null);
+    app.setTitle('Another page');
+    respond!(record);
+    await settle();
+
+    expect(app.title).toBe('Another page');
   });
 });
