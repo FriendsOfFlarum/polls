@@ -140,7 +140,7 @@ class Poll extends AbstractModel
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<PollOption, $this>
      */
     public function options()
     {
@@ -151,7 +151,7 @@ class Poll extends AbstractModel
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<PollVote, $this>
      */
     public function votes()
     {
@@ -181,6 +181,9 @@ class Poll extends AbstractModel
      */
     protected static ?User $stateUser = null;
 
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<PollVote, $this>
+     */
     public function myVotes(?User $user = null): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         $user = $user ?: static::$stateUser;
