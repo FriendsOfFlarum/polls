@@ -121,4 +121,13 @@ class PollPageTest extends TestCase
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('"question":"Discussion poll"', $response->getBody()->getContents());
     }
+
+    #[Test]
+    public function the_document_carries_the_title_and_canonical_url_of_the_poll()
+    {
+        $body = $this->send($this->request('GET', '/polls/view/1'))->getBody()->getContents();
+
+        $this->assertMatchesRegularExpression('/<title>Published poll\b/', $body);
+        $this->assertStringContainsString('<link rel="canonical" href="http://localhost/polls/view/1">', $body);
+    }
 }

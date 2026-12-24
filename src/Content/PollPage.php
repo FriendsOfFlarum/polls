@@ -14,6 +14,7 @@ namespace FoF\Polls\Content;
 use Flarum\Api\Client;
 use Flarum\Frontend\Document;
 use Flarum\Http\Exception\RouteNotFoundException;
+use Flarum\Http\UrlGenerator;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Support\Arr;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -23,10 +24,13 @@ class PollPage
 {
     protected string $setting = 'fof-polls.enableGlobalPolls';
     protected string $resource = 'polls';
+    protected string $route = 'fof.poll.view';
+    protected string $titleAttribute = 'question';
 
     public function __construct(
         protected Client $api,
         protected SettingsRepositoryInterface $settings,
+        protected UrlGenerator $url,
     ) {
     }
 
@@ -47,7 +51,11 @@ class PollPage
             throw new RouteNotFoundException();
         }
 
-        $document->payload['apiDocument'] = json_decode($response->getBody());
+        $apiDocument = json_decode($response->getBody());
+
+        $document->title = $apiDocument->data->attributes->{$this->titleAttribute};
+        $document->canonicalUrl = $this->url->to('forum')->route($this->route, ['id' => $apiDocument->data->id]);
+        $document->payload['apiDocument'] = $apiDocument;
 
         return $document;
     }

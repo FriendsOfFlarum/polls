@@ -15,4 +15,6 @@ class PollGroupPage extends PollPage
 {
     protected string $setting = 'fof-polls.enablePollGroups';
     protected string $resource = 'poll_groups';
+    protected string $route = 'fof.polls.groups.view';
+    protected string $titleAttribute = 'name';
 }

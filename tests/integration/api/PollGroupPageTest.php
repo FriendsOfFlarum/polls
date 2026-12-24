@@ -100,4 +100,13 @@ class PollGroupPageTest extends TestCase
 
         $this->assertEquals(404, $response->getStatusCode());
     }
+
+    #[Test]
+    public function the_document_carries_the_title_and_canonical_url_of_the_group()
+    {
+        $body = $this->send($this->request('GET', '/polls/groups/1', ['authenticatedAs' => 3]))->getBody()->getContents();
+
+        $this->assertMatchesRegularExpression('/<title>Release planning\b/', $body);
+        $this->assertStringContainsString('<link rel="canonical" href="http://localhost/polls/groups/1">', $body);
+    }
 }
