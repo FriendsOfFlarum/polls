@@ -42,7 +42,7 @@ class MultipleVotesPollHandler
         $actor = $command->actor;
 
         [$poll, $votes, $votedOptionIds, $unvotedOptionIds] = $this->db->transaction(function () use ($command, $actor) {
-            $this->lock($command->pollId);
+            $this->polls->lock($command->pollId);
 
             $poll = $this->polls->findOrFail($command->pollId, $actor);
 
@@ -61,25 +61,6 @@ class MultipleVotesPollHandler
         $this->events->dispatch(new PollVotesChanged($actor, $poll, $unvotedOptionIds, $votedOptionIds));
 
         return $poll;
-    }
-
-    /**
-     * Makes votes in the same poll wait for each other, so the vote limit and
-     * the counts hold. It has to be the transaction's first query, and read
-     * nothing else: MySQL and MariaDB would show the rest of the transaction
-     * the votes as they were before the wait.
-     */
-    protected function lock(int $pollId): void
-    {
-        $query = $this->polls->query()->whereKey($pollId)->toBase();
-
-        // SQLite has no row locks, and fails a transaction that reads before
-        // another one writes. Starting with a write makes it wait instead.
-        if ($this->db->connection()->getDriverName() === 'sqlite') {
-            $query->update(['vote_count' => $this->db->raw('vote_count')]);
-        } else {
-            $query->lockForUpdate()->value('id');
-        }
     }
 
     /**

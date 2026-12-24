@@ -170,6 +170,9 @@ fof-polls:
       options_label: Answers
       settings_label: Voting
       public_poll_label: Allow people to see who voted
+      public_poll_has_votes: This can't be turned on once people have voted.
+      public_poll_turning_off: Once people have voted, this can't be turned on again.
+      public_poll_error: People have already voted, so who voted can't be made visible.
       allow_multiple_votes_label: Allow people to vote for multiple options
       max_votes_label: Max votes per user
       max_votes_help: Set to 0 to allow users to vote for all options.
