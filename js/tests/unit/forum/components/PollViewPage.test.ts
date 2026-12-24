@@ -1,5 +1,6 @@
 import mq from 'mithril-query';
 import app from 'flarum/forum/app';
+import RequestError from 'flarum/common/utils/RequestError';
 import { jest } from '@jest/globals';
 import bootstrapForum from '../../../bootstrap';
 import { makeOption, makePoll } from '../../../factory';
@@ -43,6 +44,33 @@ describe('PollViewPage', () => {
     const out = mq(PollViewPage, {});
 
     expect(out).toHaveElement('.Poll .PollOption');
+  });
+
+  it('shows the poll the server preloaded without requesting it again', () => {
+    const poll = makePoll({}, [makeOption(), makeOption()]);
+    const preloaded = jest.spyOn(app, 'preloadedApiDocument').mockReturnValue(poll as any);
+    routeTo(poll.id()!);
+
+    const out = mq(PollViewPage, {});
+
+    expect(find).not.toHaveBeenCalled();
+    expect(out).toHaveElement('.Poll .PollOption');
+
+    preloaded.mockRestore();
+  });
+
+  it('says so when the poll cannot be loaded, instead of loading forever', async () => {
+    const error = new RequestError(404, null, {} as any, {} as any);
+    error.alert = { type: 'error', content: 'The requested resource was not found.' } as any;
+    find.mockImplementation(() => Promise.reject(error));
+    routeTo('99999');
+
+    const out = mq(PollViewPage, {});
+    await new Promise((resolve) => setTimeout(resolve));
+    out.redraw();
+
+    expect(out).not.toHaveElement('.LoadingIndicator');
+    expect(out.find('.Placeholder')[0].textContent).toBe('The requested resource was not found.');
   });
 });
 

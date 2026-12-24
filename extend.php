@@ -27,7 +27,7 @@ return [
         ->css(__DIR__.'/resources/less/forum.less')
         ->route('/polls', 'fof.polls.showcase')
         ->route('/polls/all', 'fof.polls.list', Content\PollsDirectory::class)
-        ->route('/polls/view/{id}', 'fof.poll.view')
+        ->route('/polls/view/{id}', 'fof.poll.view', Content\PollPage::class)
         ->route('/polls/composer', 'fof.polls.composer')
         ->jsDirectory(__DIR__.'/js/dist/forum'),
 
