@@ -49,13 +49,13 @@ class PollPageTest extends TestCase
     public static function polls(): array
     {
         return [
-            'guest, visible poll'      => [null, '1', 200],
-            'guest, draft'             => [null, '2', 404],
-            'guest, missing poll'      => [null, '99999', 404],
-            'guest, id not a number'   => [null, 'abc', 404],
+            'guest, visible poll'       => [null, '1', 200],
+            'guest, draft'              => [null, '2', 404],
+            'guest, missing poll'       => [null, '99999', 404],
+            'guest, id not a number'    => [null, 'abc', 404],
             'member, somebody\'s draft' => [2, '2', 404],
-            'author, own draft'        => [1, '2', 200],
-            'admin, missing poll'      => [1, '99999', 404],
+            'author, own draft'         => [1, '2', 200],
+            'admin, missing poll'       => [1, '99999', 404],
         ];
     }
 
