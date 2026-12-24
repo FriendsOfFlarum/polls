@@ -11,6 +11,8 @@
 
 namespace FoF\Polls\Tests\integration\api;
 
+use Flarum\Discussion\Discussion;
+use Flarum\Post\Post;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
@@ -85,5 +87,38 @@ class PollPageTest extends TestCase
 
         $this->assertStringContainsString('"question":"Published poll"', $body);
         $this->assertStringContainsString('"answer":"Yes"', $body);
+    }
+
+    #[Test]
+    public function the_page_answers_404_while_global_polls_are_switched_off()
+    {
+        $this->setting('fof-polls.enableGlobalPolls', false);
+
+        $response = $this->send($this->request('GET', '/polls/view/1'));
+
+        $this->assertEquals(404, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function a_poll_in_a_discussion_still_loads_while_global_polls_are_switched_off()
+    {
+        $this->setting('fof-polls.enableGlobalPolls', false);
+
+        $this->prepareDatabase([
+            Discussion::class => [
+                ['id' => 1, 'title' => 'Discussion with a poll', 'user_id' => 1, 'first_post_id' => 1, 'comment_count' => 1],
+            ],
+            Post::class => [
+                ['id' => 1, 'discussion_id' => 1, 'number' => 1, 'user_id' => 1, 'type' => 'comment', 'content' => '<t><p>Vote</p></t>'],
+            ],
+            Poll::class => [
+                ['id' => 3, 'question' => 'Discussion poll', 'post_id' => 1, 'user_id' => 1, 'settings' => [], 'published_at' => '2025-01-01 00:00:00'],
+            ],
+        ]);
+
+        $response = $this->send($this->request('GET', '/d/1'));
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertStringContainsString('"question":"Discussion poll"', $response->getBody()->getContents());
     }
 }

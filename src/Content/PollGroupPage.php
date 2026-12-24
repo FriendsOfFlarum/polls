@@ -13,5 +13,6 @@ namespace FoF\Polls\Content;
 
 class PollGroupPage extends PollPage
 {
+    protected string $setting = 'fof-polls.enablePollGroups';
     protected string $resource = 'poll_groups';
 }

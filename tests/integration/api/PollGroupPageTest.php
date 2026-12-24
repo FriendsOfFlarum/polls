@@ -31,6 +31,7 @@ class PollGroupPageTest extends TestCase
         $this->extension('fof-polls');
 
         AbstractPollGroupTestCase::enablePollGroup();
+        $this->setting('fof-polls.enablePollGroups', true);
 
         $this->prepareDatabase([
             User::class => [
@@ -88,5 +89,15 @@ class PollGroupPageTest extends TestCase
         $this->assertStringContainsString('"name":"Release planning"', $body);
         $this->assertStringContainsString('"question":"Grouped poll"', $body);
         $this->assertStringContainsString('"answer":"Yes"', $body);
+    }
+
+    #[Test]
+    public function the_page_answers_404_while_poll_groups_are_switched_off()
+    {
+        $this->setting('fof-polls.enablePollGroups', false);
+
+        $response = $this->send($this->request('GET', '/polls/groups/1', ['authenticatedAs' => 3]));
+
+        $this->assertEquals(404, $response->getStatusCode());
     }
 }
