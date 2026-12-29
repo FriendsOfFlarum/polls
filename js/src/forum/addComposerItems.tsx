@@ -30,8 +30,8 @@ function addPoll(composer: any) {
   });
 }
 
-// `priority` places the button in the header. In a reply it must come after core's
-// title (priority 0): phones lift the first header item into the top bar.
+// In a reply the button must come after core's title (priority 0): phones lift the
+// first header item into the top bar.
 export const addToComposer = (composerPath: string, priority = 1) => {
   extend(composerPath, 'headerItems', function (this: any, items) {
     const discussion = this.composer.body?.attrs?.discussion;

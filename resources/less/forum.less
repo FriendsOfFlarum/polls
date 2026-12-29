@@ -3,16 +3,17 @@
   --poll-option-active-color: var(--secondary-color);
 }
 
-// In a reply the button follows the discussion title, whose item core pulls
-// 4px closer with a negative margin: 4px pays that back, 15px is the gap.
+// In a reply the button follows the discussion title. The gap sits at the end of
+// the title (in place of core's -4px), so a wrapped button lines up with the title
+// and anything another extension puts after the title gets the same space.
 @media @tablet-up {
-  .ComposerBody:not(.ComposerBody--discussion) .ComposerBody-header > .item-title + .item-polls {
-    margin-inline-start: 19px;
+  .ComposerBody:not(.ComposerBody--discussion) .ComposerBody-header:has(> .item-polls) > .item-title {
+    margin-inline-end: 15px;
   }
 }
 
 .ComposerBody-poll {
-  margin-right: 15px;
+  margin-inline-end: 15px;
 
   .PollLabel {
     font-size: 85%;
