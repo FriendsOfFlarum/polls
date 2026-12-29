@@ -30,9 +30,7 @@ function addPoll(composer: any) {
   });
 }
 
-// In a reply the button must come after core's title (priority 0): phones lift the
-// first header item into the top bar.
-export const addToComposer = (composerPath: string, priority = 1) => {
+export const addToComposer = (composerPath: string, priority: number) => {
   extend(composerPath, 'headerItems', function (this: any, items) {
     const discussion = this.composer.body?.attrs?.discussion;
 
@@ -58,15 +56,9 @@ export const addToComposer = (composerPath: string, priority = 1) => {
   });
 };
 
-// Core's fallback focuses the first `:input` in the composer, which is the poll
-// button in the reply header. Left alone if core (or another extension) sets one.
-export const focusEditorOnOpen = (composerBody: { focusOnSelector: null | (() => string) }) => {
-  composerBody.focusOnSelector ??= () => '.TextEditor-editor';
-};
-
 export default () => {
   addToComposer('flarum/forum/components/DiscussionComposer', 1);
+  // In a reply the button must come after core's title (priority 0): phones lift the
+  // first header item into the top bar.
   addToComposer('flarum/forum/components/ReplyComposer', -10);
-
-  flarum.reg.onLoad('core', 'forum/components/ReplyComposer', focusEditorOnOpen);
 };

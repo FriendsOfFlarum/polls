@@ -5,7 +5,7 @@ import DiscussionComposer from 'flarum/forum/components/DiscussionComposer';
 import type ComposerState from 'flarum/forum/states/ComposerState';
 import type Discussion from 'flarum/common/models/Discussion';
 import bootstrapForum from '../../bootstrap';
-import addComposerItems, { focusEditorOnOpen } from '../../../src/forum/addComposerItems';
+import addComposerItems from '../../../src/forum/addComposerItems';
 
 beforeAll(() => {
   bootstrapForum();
@@ -51,27 +51,9 @@ describe('poll button in the composer header', () => {
   test('keeps its place in a new discussion', () => {
     const keys = headerKeys(DiscussionComposer);
 
+    expect(keys).toContain('title');
     expect(keys).toContain('polls');
     expect(keys.indexOf('polls')).toBeGreaterThan(keys.indexOf('title'));
     expect(keys.indexOf('polls')).toBeLessThan(keys.indexOf('discussionTitle'));
-  });
-});
-
-describe('focusEditorOnOpen', () => {
-  test('points the composer focus at the text editor', () => {
-    const composerBody = { focusOnSelector: null as null | (() => string) };
-
-    focusEditorOnOpen(composerBody);
-
-    expect(composerBody.focusOnSelector?.()).toBe('.TextEditor-editor');
-  });
-
-  test('keeps a selector that is already set', () => {
-    const own = () => '.Custom-field';
-    const composerBody = { focusOnSelector: own as null | (() => string) };
-
-    focusEditorOnOpen(composerBody);
-
-    expect(composerBody.focusOnSelector).toBe(own);
   });
 });
