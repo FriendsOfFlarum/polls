@@ -51,6 +51,7 @@
             "optional-dependencies": [
                 "flarum/audit",
                 "flarum/gdpr",
+                "flarum/mcp",
                 "flarum/tags"
             ]
         },
@@ -72,6 +73,7 @@
         "flarum/testing": "^2.1.0",
         "flarum/audit": "^2.1.0",
         "flarum/gdpr": "^2.1.0",
+        "flarum/mcp": "^2.1.0",
         "flarum/tags": "^2.1.0",
         "fof/drafts": "^2.0.5"
     },

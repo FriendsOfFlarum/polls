@@ -1,130 +1,231 @@
 import mq from 'mithril-query';
 import app from 'flarum/forum/app';
+import { extend } from 'flarum/common/extend';
+import RequestError from 'flarum/common/utils/RequestError';
+import type Mithril from 'mithril';
+import type { ApiPayloadPlural } from 'flarum/common/Store';
+import type ItemList from 'flarum/common/utils/ItemList';
 import { jest } from '@jest/globals';
 import bootstrapForum from '../../../bootstrap';
 import { makeOption, makePoll, resetIds } from '../../../factory';
 import ListVotersModal from '../../../../src/forum/components/ListVotersModal';
+import PollOption from '../../../../src/forum/models/PollOption';
 
 beforeAll(() => bootstrapForum());
 
 beforeEach(() => {
   bootstrapForum();
   resetIds();
+  app.alerts.clear();
 });
 
 afterEach(() => jest.restoreAllMocks());
 
-function votesPage(from: number, count: number, next = false): any {
+function votesPage(from: number, count: number, next?: string): ApiPayloadPlural {
   const ids = Array.from({ length: count }, (_, i) => String(from + i));
 
-  return app.store.pushPayload({
+  return {
     data: ids.map((id) => ({ type: 'poll_votes', id, attributes: {}, relationships: { user: { data: { type: 'users', id } } } })),
     included: ids.map((id) => ({ type: 'users', id, attributes: { username: `user${id}`, displayName: `User ${id}`, slug: `user${id}` } })),
-    links: next ? { next: 'https://example.com/api/poll_votes?page[offset]=20' } : {},
-    meta: { page: { limit: 20 } },
-  } as any);
+    links: { first: 'https://example.com/api/poll_votes', next },
+  };
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve));
+const NEXT = 'https://example.com/api/poll_votes?page[offset]=20';
 
-function open(attributes: Record<string, unknown> = { canSeeVoters: true }) {
-  const options = [makeOption({ answer: 'Tea' }), makeOption({ answer: 'Coffee' })];
+type Query = { filter: { option: string }; page: { offset: number; limit: number } };
+
+function mockRequests(respond: (query: Query) => ApiPayloadPlural) {
+  const queries: Query[] = [];
+
+  jest.spyOn(m, 'request').mockImplementation((async (options: { params: Query }) => {
+    queries.push(options.params);
+
+    return respond(options.params);
+  }) as unknown as typeof m.request);
+
+  return queries;
+}
+
+function fail(): never {
+  throw new RequestError(500, '', { url: '' }, new XMLHttpRequest());
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+// One for the response, one for the redraw that it asks for.
+const flush = () => tick().then(tick);
+
+function open(options: PollOption[], attributes: Record<string, unknown> = { canSeeVoters: true }) {
   const poll = makePoll(attributes, options);
+  const out = mq(ListVotersModal, { poll, state: {}, animateShow: () => {}, animateHide: () => {} });
 
-  return mq(ListVotersModal, { poll, state: {}, animateShow: () => {}, animateHide: () => {} });
+  // mithril-query does not listen to m.redraw(), which redraws in the next frame.
+  jest.spyOn(m, 'redraw').mockImplementation((() => setTimeout(() => out.redraw())) as unknown as typeof m.redraw);
+
+  return { out, poll };
 }
+
+const toggle = (option: number) => `.VotesModal-option:nth-child(${option}) .VotesModal-toggle`;
 
 describe('ListVotersModal', () => {
-  it('loads the first voters of each option', async () => {
-    const find = jest.spyOn(app.store, 'find').mockImplementation(async () => votesPage(100, 0));
-    const out = open();
+  it('loads only the first option with votes', async () => {
+    const queries = mockRequests(() => votesPage(100, 1));
+    const { out } = open([0, 3, 2, 1].map((voteCount) => makeOption({ voteCount })));
 
-    expect(out.find('.LoadingIndicator')).toHaveLength(2);
+    expect(out.find('.LoadingIndicator')).toHaveLength(1);
 
     await flush();
-    out.redraw();
 
-    expect(find.mock.calls.map(([type, params]: any) => [type, params.filter.option, params.page])).toEqual([
-      ['poll_votes', '1', { offset: 0, limit: 20 }],
-      ['poll_votes', '2', { offset: 0, limit: 20 }],
-    ]);
-    expect(out.find('.Placeholder')).toHaveLength(2);
+    expect(queries).toEqual([{ filter: { option: '2' }, page: { offset: 0, limit: 20 } }]);
+    expect(out.find('.VotesModal-toggle').map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'false']);
+    expect(out.find('.VotesModal-voter')).toHaveLength(1);
   });
 
-  it('shows more voters of one option until there are none left', async () => {
-    const find = jest.spyOn(app.store, 'find').mockImplementation((async (_: string, params: any) => {
-      if (params.filter.option === '2') return votesPage(200, 1);
-
-      return params.page.offset ? votesPage(120, 5) : votesPage(100, 20, true);
-    }) as any);
-    const out = open();
+  it('loads an option once, when it is first opened', async () => {
+    const queries = mockRequests(({ filter }) => votesPage(Number(filter.option) * 100, 1));
+    const { out } = open([makeOption({ voteCount: 1 }), makeOption({ voteCount: 1 })]);
 
     await flush();
-    out.redraw();
+    out.click(toggle(2));
+    await flush();
 
-    expect(out.find('.VotesModal-voter')).toHaveLength(21);
-    expect(out.find('.VotesModal-showMore')).toHaveLength(1);
+    expect(out.find('.VotesModal-voter')).toHaveLength(2);
+
+    out.click(toggle(2));
+    expect(out.find('.VotesModal-voter')).toHaveLength(1);
+
+    out.click(toggle(2));
+    expect(out.find('.VotesModal-voter')).toHaveLength(2);
+    expect(queries.map(({ filter }) => filter.option)).toEqual(['1', '2']);
+  });
+
+  it('shows the voters of an option whose count is out of date', async () => {
+    mockRequests(() => votesPage(100, 1));
+    const { out } = open([makeOption({ voteCount: 0 })]);
+
+    out.click(toggle(1));
+    await flush();
+
+    expect(out.find('.VotesModal-voter')).toHaveLength(1);
+  });
+
+  it('says so when an option has no voters', async () => {
+    mockRequests(() => votesPage(100, 0));
+    const { out } = open([makeOption()]);
+
+    out.click(toggle(1));
+    await flush();
+
+    expect(out).toHaveElement('.Placeholder');
+  });
+
+  it('loads more voters of one option until there are none left', async () => {
+    const queries = mockRequests(({ page }) => (page.offset ? votesPage(120, 5) : votesPage(100, 20, NEXT)));
+    const { out } = open([makeOption({ voteCount: 25 })]);
+
+    await flush();
+    expect(out.find('.VotesModal-voter')).toHaveLength(20);
 
     out.click('.VotesModal-showMore');
     await flush();
-    out.redraw();
 
-    expect(find).toHaveBeenCalledTimes(3);
-    expect(find.mock.calls[2][1]).toMatchObject({ filter: { option: '1' }, page: { offset: 20, limit: 20 } });
-    expect(out.find('.VotesModal-voter')).toHaveLength(26);
+    expect(queries[1]).toEqual({ filter: { option: '1' }, page: { offset: 20, limit: 20 } });
+    expect(out.find('.VotesModal-voter')).toHaveLength(25);
     expect(out).not.toHaveElement('.VotesModal-showMore');
   });
 
-  it('offers another try for the option that failed to load', async () => {
+  it('shows one message and another try when the voters fail to load', async () => {
     let fails = true;
-    jest.spyOn(app.store, 'find').mockImplementation((async (_: string, params: any) => {
-      if (params.filter.option === '1' && fails) throw new Error('offline');
-
-      return votesPage(params.filter.option === '1' ? 100 : 200, 1);
-    }) as any);
-    const out = open();
+    mockRequests(() => (fails ? fail() : votesPage(100, 1)));
+    const { out } = open([makeOption({ voteCount: 1 })]);
 
     await flush();
-    out.redraw();
 
     expect(out.find('.VotesModal-error')).toHaveLength(1);
-    expect(out.find('.VotesModal-voter')).toHaveLength(1);
+    expect(Object.keys(app.alerts.getActiveAlerts())).toHaveLength(0);
 
     fails = false;
     out.click('.VotesModal-error .Button');
     await flush();
-    out.redraw();
 
     expect(out).not.toHaveElement('.VotesModal-error');
+    expect(out.find('.VotesModal-voter')).toHaveLength(1);
+  });
+
+  it('keeps the loaded voters when the next ones fail to load', async () => {
+    let fails = true;
+    mockRequests(({ page }) => {
+      if (!page.offset) return votesPage(100, 20, NEXT);
+
+      return fails ? fail() : votesPage(120, 5);
+    });
+    const { out } = open([makeOption({ voteCount: 25 })]);
+
+    await flush();
+    out.click('.VotesModal-showMore');
+    await flush();
+
+    expect(out.find('.VotesModal-voter')).toHaveLength(20);
+    expect(out.find('.VotesModal-error')).toHaveLength(1);
+    expect(Object.keys(app.alerts.getActiveAlerts())).toHaveLength(0);
+
+    fails = false;
+    out.click('.VotesModal-error .Button');
+    await flush();
+
+    expect(out.find('.VotesModal-voter')).toHaveLength(25);
+  });
+
+  it('shows an option that is added while it is open', async () => {
+    mockRequests(() => votesPage(100, 1));
+    const { out, poll } = open([makeOption({ voteCount: 1 })]);
+
+    await flush();
+
+    const options = [...(poll.options() as PollOption[]), makeOption({ voteCount: 1 })];
+    poll.pushData({ relationships: { options: { data: options.map((option) => ({ type: 'poll_options', id: option.id()! })) } } });
+    out.redraw();
+    out.click(toggle(2));
+    await flush();
+
     expect(out.find('.VotesModal-voter')).toHaveLength(2);
   });
 
   it('has a tab for the trends, which load when it opens', async () => {
-    jest.spyOn(app.store, 'find').mockImplementation(async () => votesPage(100, 1));
-    const request = jest.spyOn(app, 'request').mockResolvedValue({ data: [] } as any);
-    const out = open({ canSeeVoters: true, canSeeVotingTrends: true });
+    const queries = mockRequests(() => votesPage(100, 1));
+    const { out } = open([makeOption({ voteCount: 1 })], { canSeeVoters: true, canSeeVotingTrends: true });
 
     await flush();
-    out.redraw();
 
     expect(out.find('[role=tab]')).toHaveLength(2);
-    expect(out.find('.VotesModal-voter')).toHaveLength(2);
-    expect(request).not.toHaveBeenCalled();
+    expect(out.find('.VotesModal-voter')).toHaveLength(1);
+    expect(queries).toHaveLength(1);
 
     out.click('[role=tab]:last-child');
 
     expect(out).toHaveElement('.VotingTrends');
     expect(out).not.toHaveElement('.VotesModal-voter');
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(queries).toHaveLength(2);
   });
 
   it('shows the trends without tabs to someone who may not see the voters', () => {
-    const find = jest.spyOn(app.store, 'find');
-    jest.spyOn(app, 'request').mockResolvedValue({ data: [] } as any);
-    const out = open({ canSeeVoters: false, canSeeVotingTrends: true });
+    const queries = mockRequests(() => votesPage(100, 0));
+    const { out } = open([makeOption({ voteCount: 1 })], { canSeeVoters: false, canSeeVotingTrends: true });
 
     expect(out).toHaveElement('.VotingTrends');
     expect(out).not.toHaveElement('[role=tab]');
-    expect(find).not.toHaveBeenCalled();
+    expect(queries).toHaveLength(1);
+  });
+
+  it('lets extensions change the options', () => {
+    extend(ListVotersModal.prototype, 'optionItems', (items: ItemList<Mithril.Children>) => {
+      if (items.has('option-2')) items.setContent('option-2', m('.Extended'));
+    });
+
+    const { out } = open([makeOption(), makeOption()]);
+
+    expect(out.find('.VotesModal-option')).toHaveLength(1);
+    expect(out).toHaveElement('.Extended');
   });
 });

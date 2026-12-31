@@ -3,6 +3,7 @@ import app from 'flarum/forum/app';
 import Modal, { IInternalModalAttrs } from 'flarum/common/components/Modal';
 import Avatar from 'flarum/common/components/Avatar';
 import Button from 'flarum/common/components/Button';
+import Icon from 'flarum/common/components/Icon';
 import Link from 'flarum/common/components/Link';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Placeholder from 'flarum/common/components/Placeholder';
@@ -27,18 +28,16 @@ export interface VotesModalTab {
 export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs = IListVotersModalAttrs> extends Modal<CustomAttrs> {
   protected voters: Record<string, PollVoterListState> = {};
   protected activeTab: string | null = null;
+  protected expanded: Record<string, boolean> = {};
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>): void {
     super.oninit(vnode);
 
     if (!this.attrs.poll.canSeeVoters()) return;
 
-    this.options().forEach((option) => {
-      const state = new PollVoterListState(option);
+    const firstWithVotes = this.attrs.poll.options().find((option) => option.voteCount() > 0);
 
-      this.voters[option.id()!] = state;
-      state.refresh();
-    });
+    if (firstWithVotes) this.toggle(firstWithVotes);
   }
 
   className(): string {
@@ -70,7 +69,7 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
         'results',
         {
           label: app.translator.trans('fof-polls.forum.votes_modal.results_tab'),
-          content: () => this.options().map((option) => this.optionContent(option)),
+          content: () => this.optionItems().toArray(),
         },
         100
       );
@@ -112,30 +111,54 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
     );
   }
 
-  protected options(): PollOption[] {
-    return (this.attrs.poll.options() || []) as PollOption[];
+  optionItems(): ItemList<Mithril.Children> {
+    const items = new ItemList<Mithril.Children>();
+
+    this.attrs.poll.options().forEach((option) => items.add(`option-${option.id()}`, this.optionContent(option)));
+
+    return items;
+  }
+
+  protected toggle(option: PollOption): void {
+    const id = option.id()!;
+
+    this.expanded[id] = !this.expanded[id];
+
+    if (!this.voters[id]) {
+      this.voters[id] = new PollVoterListState(option);
+      this.voters[id].refresh();
+    }
   }
 
   optionContent(option: PollOption): Mithril.Children {
+    const id = option.id()!;
+    const expanded = !!this.expanded[id];
+
     return (
-      <div className="VotesModal-option" key={option.id()}>
-        <h3>{option.answer()}</h3>
-        {this.voterList(this.voters[option.id()!])}
+      <div className="VotesModal-option">
+        <h3>
+          <button type="button" className="VotesModal-toggle" aria-expanded={String(expanded)} onclick={() => this.toggle(option)}>
+            <Icon name={expanded ? 'fas fa-chevron-up' : 'fas fa-chevron-down'} />
+            <span className="VotesModal-answer">{option.answer()}</span>
+            <span className="VotesModal-count">{app.translator.trans('fof-polls.forum.tooltip.votes', { count: option.voteCount() })}</span>
+          </button>
+        </h3>
+        {expanded && this.voterList(this.voters[id])}
       </div>
     );
   }
 
   protected voterList(state: PollVoterListState): Mithril.Children {
     if (state.isInitialLoading()) return <LoadingIndicator />;
-    if (state.failedToLoad()) return this.loadError(state);
-    if (state.isEmpty()) return <Placeholder text={app.translator.trans('fof-polls.forum.modal.no_voters')} />;
+    if (!state.hasItems())
+      return state.failed ? this.loadError(state) : <Placeholder text={app.translator.trans('fof-polls.forum.modal.no_voters')} />;
 
-    const votes = state.getPages().flatMap((page) => page.items as PollVote[]);
+    const votes = state.getPages().flatMap((page) => page.items);
 
     return (
       <>
         <div className="VotesModal-list">{votes.map((vote) => this.voteContent(vote))}</div>
-        {this.showMoreButton(state)}
+        {state.failed ? this.loadError(state) : this.showMoreButton(state)}
       </>
     );
   }
@@ -144,7 +167,7 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
     return (
       <div className="VotesModal-error" role="alert">
         <p>{app.translator.trans('fof-polls.forum.votes_modal.load_error')}</p>
-        <Button className="Button" onclick={() => state.refresh()}>
+        <Button className="Button" onclick={() => (state.hasNext() ? state.loadNext() : state.refresh())}>
           {app.translator.trans('fof-polls.forum.votes_modal.retry_button')}
         </Button>
       </div>
@@ -156,7 +179,7 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
 
     return (
       <Button className="Button VotesModal-showMore" loading={state.isLoadingNext()} onclick={() => state.loadNext()}>
-        {app.translator.trans('fof-polls.forum.votes_modal.show_more_button')}
+        {app.translator.trans('fof-polls.forum.votes_modal.load_more_button')}
       </Button>
     );
   }

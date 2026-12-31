@@ -1,6 +1,7 @@
 import type Mithril from 'mithril';
 import app from 'flarum/forum/app';
 import Component, { ComponentAttrs } from 'flarum/common/Component';
+import Button from 'flarum/common/components/Button';
 import Dropdown from 'flarum/common/components/Dropdown';
 import Icon from 'flarum/common/components/Icon';
 import ItemList from 'flarum/common/utils/ItemList';
@@ -148,7 +149,21 @@ export default abstract class AbstractPoll<CustomAttrs extends IPollAttrs = IPol
     );
   }
 
-  abstract controlItems(): ItemList<Mithril.Children>;
+  controlItems(): ItemList<Mithril.Children> {
+    const items = new ItemList<Mithril.Children>();
+
+    if (this.attrs.poll.canSeeVoters() || this.attrs.poll.canSeeVotingTrends()) {
+      items.add(
+        'voters',
+        <Button onclick={this.state.showVoters} icon="fas fa-poll">
+          {app.translator.trans('fof-polls.forum.public_poll')}
+        </Button>,
+        100
+      );
+    }
+
+    return items;
+  }
 
   infoItems(): ItemList<Mithril.Children> {
     const items = new ItemList<Mithril.Children>();

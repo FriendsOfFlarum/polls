@@ -1,8 +1,12 @@
-import PaginatedListState, { PaginatedListRequestParams } from 'flarum/common/states/PaginatedListState';
+import app from 'flarum/forum/app';
+import PaginatedListState from 'flarum/common/states/PaginatedListState';
+import { ApiResponsePlural } from 'flarum/common/Store';
 import PollOption from '../models/PollOption';
 import PollVote from '../models/PollVote';
 
 export default class PollVoterListState extends PaginatedListState<PollVote> {
+  public failed: boolean = false;
+
   constructor(protected option: PollOption) {
     super({}, 1, 20);
   }
@@ -11,14 +15,26 @@ export default class PollVoterListState extends PaginatedListState<PollVote> {
     return 'poll_votes';
   }
 
-  protected requestParams(): PaginatedListRequestParams {
-    return { filter: { option: this.option.id()! }, include: 'user' };
+  // Overridden to pass an error handler: the modal shows the error itself, so
+  // the request must not show an alert as well.
+  protected loadPage(page: number = 1): Promise<ApiResponsePlural<PollVote>> {
+    this.failed = false;
+
+    return app.store.find<PollVote[]>(
+      this.type,
+      { filter: { option: this.option.id()! }, page: { offset: this.pageSize! * (page - 1), limit: this.pageSize! } },
+      undefined,
+      { errorHandler: () => {} }
+    );
   }
 
-  /**
-   * An option without votes still has a page, an empty one.
-   */
-  failedToLoad(): boolean {
-    return !this.isLoading() && this.getPages().length === 0;
+  // Core redraws only when a load succeeds.
+  protected errorShownByRequest<T>(promise: Promise<T>): Promise<T> {
+    promise.catch(() => {
+      this.failed = true;
+      m.redraw();
+    });
+
+    return promise;
   }
 }

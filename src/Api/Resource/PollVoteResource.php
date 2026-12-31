@@ -15,10 +15,12 @@ use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
 use Flarum\Api\Schema;
+use Flarum\Database\IntegerKey;
 use Flarum\User\User;
 use FoF\Polls\PollOption;
 use FoF\Polls\PollVote;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Tobyz\JsonApiServer\Context as OriginalContext;
 use Tobyz\JsonApiServer\Exception\BadRequestException;
@@ -80,6 +82,10 @@ class PollVoteResource extends Resource\AbstractDatabaseResource
 
         if ($id === false) {
             throw (new BadRequestException('filter[option] must be the ID of a poll option'))->setSource(['parameter' => 'filter[option]']);
+        }
+
+        if (!IntegerKey::fits(new PollOption(), $id)) {
+            throw (new ModelNotFoundException())->setModel(PollOption::class, [$id]);
         }
 
         return PollOption::query()
