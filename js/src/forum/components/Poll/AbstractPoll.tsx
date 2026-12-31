@@ -152,7 +152,7 @@ export default abstract class AbstractPoll<CustomAttrs extends IPollAttrs = IPol
   controlItems(): ItemList<Mithril.Children> {
     const items = new ItemList<Mithril.Children>();
 
-    if (this.attrs.poll.canSeeVoters()) {
+    if (this.attrs.poll.canSeeVoters() || this.attrs.poll.canSeeVotingTrends()) {
       items.add(
         'voters',
         <Button onclick={this.state.showVoters} icon="fas fa-poll">

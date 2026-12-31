@@ -402,6 +402,138 @@
   }
 }
 
+.VotingTrends {
+  &-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 40px;
+    margin: 0 0 20px;
+
+    dd {
+      margin: 0;
+      color: var(--text-color);
+      font-size: 18px;
+      font-weight: bold;
+    }
+  }
+
+  &-units .Button {
+    --button-bg: var(--body-bg);
+  }
+
+  // Time runs from left to right in every language.
+  &-chart {
+    direction: ltr;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+    margin-top: 15px;
+    font-size: 12px;
+  }
+
+  &-readout,
+  &-dates {
+    position: relative;
+    grid-column: 2;
+    height: 18px;
+    line-height: 18px;
+    white-space: nowrap;
+
+    > * {
+      position: absolute;
+    }
+  }
+
+  &-readout {
+    font-size: 13px;
+  }
+
+  &-readout strong {
+    color: var(--text-color);
+  }
+
+  &-votes {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: right;
+
+    span {
+      height: 0;
+      line-height: 0;
+    }
+  }
+
+  &-plot {
+    position: relative;
+    height: 200px;
+    cursor: crosshair;
+    touch-action: pan-y;
+
+    &:focus-within {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 4px;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    // The pointer is handled by the plot, the input is for the keyboard.
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  &-grid,
+  &-line {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &-grid {
+    stroke: var(--control-bg-shaded);
+  }
+
+  &-line {
+    stroke: var(--primary-color);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+  }
+
+  &-area {
+    fill: var(--primary-color);
+    opacity: 0.12;
+  }
+
+  &-marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--muted-color);
+    pointer-events: none;
+
+    span {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      margin: 0 0 -5px -5.5px;
+      border-radius: 50%;
+      background: var(--primary-color);
+      box-shadow: 0 0 0 2px var(--control-bg);
+    }
+  }
+}
+
 // Poll directory
 
 .PollList-items,

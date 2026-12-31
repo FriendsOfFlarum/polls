@@ -58,8 +58,8 @@ const tick = () => new Promise((resolve) => setTimeout(resolve));
 // One for the response, one for the redraw that it asks for.
 const flush = () => tick().then(tick);
 
-function open(options: PollOption[]) {
-  const poll = makePoll({ canSeeVoters: true }, options);
+function open(options: PollOption[], attributes: Record<string, unknown> = { canSeeVoters: true }) {
+  const poll = makePoll(attributes, options);
   const out = mq(ListVotersModal, { poll, state: {}, animateShow: () => {}, animateHide: () => {} });
 
   // mithril-query does not listen to m.redraw(), which redraws in the next frame.
@@ -226,6 +226,32 @@ describe('ListVotersModal', () => {
     await flush();
 
     expect(out.find('.VotesModal-voter')).toHaveLength(2);
+  });
+
+  it('has a tab for the trends, which load when it opens', async () => {
+    const queries = mockRequests(() => votesPage(100, 1));
+    const { out } = open([makeOption({ voteCount: 1 })], { canSeeVoters: true, canSeeVotingTrends: true });
+
+    await flush();
+
+    expect(out.find('[role=tab]')).toHaveLength(2);
+    expect(out.find('.VotesModal-voter')).toHaveLength(1);
+    expect(queries).toHaveLength(1);
+
+    out.click('[role=tab]:last-child');
+
+    expect(out).toHaveElement('.VotingTrends');
+    expect(out).not.toHaveElement('.VotesModal-voter');
+    expect(queries).toHaveLength(2);
+  });
+
+  it('shows the trends without tabs to someone who may not see the voters', () => {
+    const queries = mockRequests(() => votesPage(100, 0));
+    const { out } = open([makeOption({ voteCount: 1 })], { canSeeVoters: false, canSeeVotingTrends: true });
+
+    expect(out).toHaveElement('.VotingTrends');
+    expect(out).not.toHaveElement('[role=tab]');
+    expect(queries).toHaveLength(1);
   });
 
   it('lets extensions change the options', () => {

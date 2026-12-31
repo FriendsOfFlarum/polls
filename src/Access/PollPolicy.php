@@ -55,6 +55,23 @@ class PollPolicy extends AbstractPolicy
         return null;
     }
 
+    /**
+     * Not tied to seeVoteCount: the trends name no options or voters, so they
+     * stay available while the results are hidden.
+     */
+    public function seeVotingTrends(User $actor, Poll $poll): string|bool|null
+    {
+        if ($actor->id === $poll->user_id) {
+            return $this->allow();
+        }
+
+        if ($poll->isGlobal()) {
+            return $actor->hasPermission('discussion.polls.viewResultsWithoutVoting');
+        }
+
+        return $actor->can('polls.viewResultsWithoutVoting', $poll->post->discussion);
+    }
+
     public function view(User $actor, Poll $poll): string|bool|null
     {
         if ($poll->isDraft() && !$actor->can('edit', $poll)) {
