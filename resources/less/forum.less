@@ -333,7 +333,35 @@
   }
 
   &-option + &-option {
-    margin-top: 20px;
+    margin-top: 5px;
+  }
+
+  &-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    .add-keyboard-focus-ring();
+  }
+
+  &-answer {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &-count {
+    font-size: 13px;
+    font-weight: normal;
+    white-space: nowrap;
   }
 
   &-list {
@@ -365,7 +393,7 @@
   }
 
   h3 {
-    margin-bottom: 15px;
+    margin: 0 0 10px;
   }
 }
 

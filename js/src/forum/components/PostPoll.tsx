@@ -22,18 +22,8 @@ export default class PostPoll extends AbstractPoll<IPostPollAttrs> {
   }
 
   controlItems(): ItemList<Mithril.Children> {
-    const items = new ItemList<Mithril.Children>();
+    const items = super.controlItems();
     const poll = this.attrs.poll;
-
-    if (poll.canSeeVoters()) {
-      items.add(
-        'voters',
-        <Button onclick={this.state.showVoters} icon="fas fa-poll">
-          {app.translator.trans('fof-polls.forum.public_poll')}
-        </Button>,
-        100
-      );
-    }
 
     if (poll.canEdit()) {
       items.add(

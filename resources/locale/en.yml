@@ -222,8 +222,8 @@ fof-polls:
 
     votes_modal:
       load_error: The voters could not be loaded.
+      load_more_button: => core.ref.load_more
       retry_button: Try again
-      show_more_button: Show more
       title: Voters
 
     upload_image:
