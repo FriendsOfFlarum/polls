@@ -45,7 +45,7 @@ use Illuminate\Support\Arr;
  * @property string|null           $image
  * @property string|null           $image_alt
  *
- *  @phpstan-type PollSettings     array{'public_poll': bool, 'allow_multiple_votes': bool, 'max_votes': int, 'allow_change_vote' : bool}
+ *  @phpstan-type PollSettings     array{'public_poll': bool, 'allow_multiple_votes': bool, 'max_votes': int, 'hide_votes': bool, 'allow_change_vote' : bool}
  */
 class Poll extends AbstractModel
 {
