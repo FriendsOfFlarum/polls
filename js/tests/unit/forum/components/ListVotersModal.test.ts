@@ -27,9 +27,9 @@ function votesPage(from: number, count: number, next = false): any {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
-function open() {
+function open(attributes: Record<string, unknown> = { canSeeVoters: true }) {
   const options = [makeOption({ answer: 'Tea' }), makeOption({ answer: 'Coffee' })];
-  const poll = makePoll({ canSeeVoters: true }, options);
+  const poll = makePoll(attributes, options);
 
   return mq(ListVotersModal, { poll, state: {}, animateShow: () => {}, animateHide: () => {} });
 }
@@ -97,5 +97,34 @@ describe('ListVotersModal', () => {
 
     expect(out).not.toHaveElement('.VotesModal-error');
     expect(out.find('.VotesModal-voter')).toHaveLength(2);
+  });
+
+  it('has a tab for the trends, which load when it opens', async () => {
+    jest.spyOn(app.store, 'find').mockImplementation(async () => votesPage(100, 1));
+    const request = jest.spyOn(app, 'request').mockResolvedValue({ data: [] } as any);
+    const out = open({ canSeeVoters: true, canSeeVotingTrends: true });
+
+    await flush();
+    out.redraw();
+
+    expect(out.find('[role=tab]')).toHaveLength(2);
+    expect(out.find('.VotesModal-voter')).toHaveLength(2);
+    expect(request).not.toHaveBeenCalled();
+
+    out.click('[role=tab]:last-child');
+
+    expect(out).toHaveElement('.VotingTrends');
+    expect(out).not.toHaveElement('.VotesModal-voter');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the trends without tabs to someone who may not see the voters', () => {
+    const find = jest.spyOn(app.store, 'find');
+    jest.spyOn(app, 'request').mockResolvedValue({ data: [] } as any);
+    const out = open({ canSeeVoters: false, canSeeVotingTrends: true });
+
+    expect(out).toHaveElement('.VotingTrends');
+    expect(out).not.toHaveElement('[role=tab]');
+    expect(find).not.toHaveBeenCalled();
   });
 });

@@ -25,7 +25,7 @@ export default class PostPoll extends AbstractPoll<IPostPollAttrs> {
     const items = new ItemList<Mithril.Children>();
     const poll = this.attrs.poll;
 
-    if (poll.canSeeVoters()) {
+    if (poll.canSeeVoters() || poll.canSeeVotingTrends()) {
       items.add(
         'voters',
         <Button onclick={this.state.showVoters} icon="fas fa-poll">

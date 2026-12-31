@@ -89,6 +89,10 @@ export default class Poll extends Model {
     return Model.attribute<boolean>('canSeeVoters').call(this);
   }
 
+  canSeeVotingTrends() {
+    return Model.attribute<boolean>('canSeeVotingTrends').call(this);
+  }
+
   canChangeVote() {
     return Model.attribute<boolean>('canChangeVote').call(this);
   }

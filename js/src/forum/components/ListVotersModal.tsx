@@ -6,22 +6,32 @@ import Button from 'flarum/common/components/Button';
 import Link from 'flarum/common/components/Link';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Placeholder from 'flarum/common/components/Placeholder';
+import ItemList from 'flarum/common/utils/ItemList';
 import username from 'flarum/common/helpers/username';
 import User from 'flarum/common/models/User';
 import PollModel from '../models/Poll';
 import PollOption from '../models/PollOption';
 import PollVote from '../models/PollVote';
 import PollVoterListState from '../states/PollVoterListState';
+import VotingTrends from './VotingTrends';
 
 export interface IListVotersModalAttrs extends IInternalModalAttrs {
   poll: PollModel;
 }
 
+export interface VotesModalTab {
+  label: Mithril.Children;
+  content: () => Mithril.Children;
+}
+
 export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs = IListVotersModalAttrs> extends Modal<CustomAttrs> {
   protected voters: Record<string, PollVoterListState> = {};
+  protected activeTab: string | null = null;
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>): void {
     super.oninit(vnode);
+
+    if (!this.attrs.poll.canSeeVoters()) return;
 
     this.options().forEach((option) => {
       const state = new PollVoterListState(option);
@@ -40,7 +50,66 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
   }
 
   content(): Mithril.Children {
-    return <div className="Modal-body">{this.options().map((option) => this.optionContent(option))}</div>;
+    const tabs = this.tabItems().toArray();
+    const active = tabs.find((tab) => tab.itemName === this.activeTab) ?? tabs[0];
+
+    return (
+      <>
+        {this.tabBar(tabs, active)}
+        <div className="Modal-body">{active?.content()}</div>
+      </>
+    );
+  }
+
+  tabItems(): ItemList<VotesModalTab> {
+    const items = new ItemList<VotesModalTab>();
+    const poll = this.attrs.poll;
+
+    if (poll.canSeeVoters()) {
+      items.add(
+        'results',
+        {
+          label: app.translator.trans('fof-polls.forum.votes_modal.results_tab'),
+          content: () => this.options().map((option) => this.optionContent(option)),
+        },
+        100
+      );
+    }
+
+    if (poll.canSeeVotingTrends()) {
+      items.add(
+        'trends',
+        {
+          label: app.translator.trans('fof-polls.forum.votes_modal.trends_tab'),
+          content: () => <VotingTrends poll={poll} />,
+        },
+        50
+      );
+    }
+
+    return items;
+  }
+
+  protected tabBar(tabs: (VotesModalTab & { itemName: string })[], active?: VotesModalTab): Mithril.Children {
+    if (tabs.length < 2) return null;
+
+    return (
+      <div className="Tabs">
+        <div className="Tabs-nav" role="tablist">
+          {tabs.map((tab) => (
+            <Button
+              className="Button Button--link"
+              role="tab"
+              active={tab === active}
+              aria-selected={String(tab === active)}
+              onclick={() => (this.activeTab = tab.itemName)}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   protected options(): PollOption[] {

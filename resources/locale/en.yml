@@ -45,7 +45,7 @@ fof-polls:
     days_remaining: Poll ends {time}.
     no_permission: You don't have permission to vote
     poll_ended: This poll has ended.
-    public_poll: View voters
+    public_poll: View voting details
     max_votes_allowed: "Poll allows voting for {max, plural, one {# option} other {# options}}."
     polls_count: "{count, plural, one { {count} vote} other {{count} votes}}"
     poll_never_ends: Poll never ends
@@ -222,9 +222,19 @@ fof-polls:
 
     votes_modal:
       load_error: The voters could not be loaded.
+      results_tab: Results
       retry_button: Try again
       show_more_button: Show more
-      title: Voters
+      title: Voting details
+      trends_tab: Voting trends
+
+    voting_trends:
+      day_button: Days
+      graph_label: Votes over time
+      load_error: The voting trends could not be loaded.
+      strongest_day_label: Strongest day
+      total_label: Total votes
+      week_button: Weeks
 
     upload_image:
       remove_button: Delete Image

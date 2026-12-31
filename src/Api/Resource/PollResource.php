@@ -229,7 +229,39 @@ class PollResource extends Resource\AbstractDatabaseResource
                     );
                 })
                 ->response(fn (Context $context, Poll $poll) => $this->respondWithPoll($context, $poll)),
+            Endpoint\Endpoint::make('voting-trends')
+                ->route('GET', '/{id}/voting-trends')
+                ->can('seeVotingTrends')
+                ->action(fn (Context $context) => ['data' => $this->votesPerHour($context->model)]),
         ];
+    }
+
+    /**
+     * Hours in UTC, so that the browser can put them into days of its own time
+     * zone. Changing a vote replaces its row, so created_at is the time of the
+     * change.
+     *
+     * @return array<int, array{hour: string, votes: int}>
+     */
+    protected function votesPerHour(Poll $poll): array
+    {
+        $query = $poll->votes()->toBase();
+        $column = $query->getGrammar()->wrap('created_at');
+
+        $hour = match ($query->getConnection()->getDriverName()) {
+            'sqlite' => "strftime('%Y-%m-%dT%H:00:00Z', $column)",
+            'pgsql'  => "TO_CHAR($column, 'YYYY-MM-DD\"T\"HH24:00:00\"Z\"')",
+            default  => "DATE_FORMAT($column, '%Y-%m-%dT%H:00:00Z')",
+        };
+
+        return $query
+            ->selectRaw("$hour as hour, COUNT(*) as votes")
+            ->whereNotNull('created_at')
+            ->groupBy('hour')
+            ->orderBy('hour')
+            ->get()
+            ->map(fn (object $row) => ['hour' => $row->hour, 'votes' => (int) $row->votes])
+            ->all();
     }
 
     protected function respondWithPoll(Context $context, Poll $poll): \Psr\Http\Message\ResponseInterface
@@ -292,6 +324,8 @@ class PollResource extends Resource\AbstractDatabaseResource
                 ->get(fn (Poll $poll, Context $context) => $context->getActor()->can('delete', $poll)),
             Schema\Boolean::make('canSeeVoters')
                 ->get(fn (Poll $poll, Context $context) => $context->getActor()->can('seeVoters', $poll)),
+            Schema\Boolean::make('canSeeVotingTrends')
+                ->get(fn (Poll $poll, Context $context) => $context->getActor()->can('seeVotingTrends', $poll)),
             Schema\Boolean::make('canChangeVote')
                 ->get(fn (Poll $poll, Context $context) => $context->getActor()->can('changeVote', $poll)),
             Schema\Boolean::make('isGlobal')

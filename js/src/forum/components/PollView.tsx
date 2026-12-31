@@ -14,7 +14,7 @@ export default class PollView extends AbstractPoll {
     const poll = this.attrs.poll;
     const items = PollControls.controls(poll, this);
 
-    if (poll.canSeeVoters()) {
+    if (poll.canSeeVoters() || poll.canSeeVotingTrends()) {
       items.add(
         'voters',
         <Button onclick={this.state.showVoters} icon="fas fa-poll">

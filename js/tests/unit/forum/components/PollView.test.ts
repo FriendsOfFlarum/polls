@@ -35,6 +35,10 @@ describe('PollView', () => {
     expect(render({ canSeeVoters: true })).toHaveElement('.Poll-controls .Dropdown-toggle');
   });
 
+  it('offers a controls menu to someone who may see the voting trends', () => {
+    expect(render({ canSeeVotingTrends: true })).toHaveElement('.Poll-controls .fa-poll');
+  });
+
   it('offers no voters to an editor who may not see them', () => {
     expect(render({ canEdit: true })).not.toHaveElement('.Poll-controls .fa-poll');
   });
