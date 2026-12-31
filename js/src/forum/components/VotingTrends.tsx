@@ -33,6 +33,8 @@ export default class VotingTrends<CustomAttrs extends IVotingTrendsAttrs = IVoti
       .request<{ data: VotesInHour[] }>({
         method: 'GET',
         url: `${app.forum.attribute('apiUrl')}/polls/${this.attrs.poll.id()}/voting-trends`,
+        // The error is shown in place of the graph, so no alert is needed.
+        errorHandler: () => {},
       })
       .then((response) => {
         this.hours = response.data;

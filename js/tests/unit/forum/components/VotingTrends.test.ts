@@ -1,32 +1,43 @@
 import mq from 'mithril-query';
 import app from 'flarum/forum/app';
+import RequestError from 'flarum/common/utils/RequestError';
 import { jest } from '@jest/globals';
 import bootstrapForum from '../../../bootstrap';
 import { makePoll } from '../../../factory';
 import VotingTrends from '../../../../src/forum/components/VotingTrends';
+import type { VotesInHour } from '../../../../src/forum/utils/groupVotes';
 
 beforeAll(() => bootstrapForum());
 
 afterEach(() => jest.restoreAllMocks());
 
-const flush = () => new Promise((resolve) => setTimeout(resolve));
+const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+// One for the response, one for the redraw that it asks for.
+const flush = () => tick().then(tick);
 
 // Local noon, so that a test means the same day in every time zone.
 const noon = (date: string, votes: number) => ({ hour: dayjs(`${date}T12:00:00`).toISOString(), votes });
 
-async function open(data: { hour: string; votes: number }[], attributes: Record<string, unknown> = { hasEnded: true }) {
-  jest.spyOn(app, 'request').mockResolvedValue({ data } as any);
+async function open(respond: VotesInHour[] | (() => VotesInHour[]), attributes: Record<string, unknown> = { hasEnded: true }) {
+  jest
+    .spyOn(m, 'request')
+    .mockImplementation((async () => ({ data: typeof respond === 'function' ? respond() : respond })) as unknown as typeof m.request);
 
   const out = mq(VotingTrends, { poll: makePoll(attributes) });
 
+  // mithril-query does not listen to m.redraw(), which redraws in the next frame.
+  jest.spyOn(m, 'redraw').mockImplementation((() => setTimeout(() => out.redraw())) as unknown as typeof m.redraw);
+
   await flush();
-  out.redraw();
 
   return out;
 }
 
-const text = (out: any, selector: string) => out.rootEl.querySelector(selector)?.textContent;
-const slider = (out: any): HTMLInputElement => out.rootEl.querySelector('.VotingTrends-plot input');
+type Output = ReturnType<typeof mq>;
+
+const text = (out: Output, selector: string) => out.rootEl.querySelector(selector)?.textContent;
+const slider = (out: Output) => out.rootEl.querySelector('.VotingTrends-plot input') as HTMLInputElement;
 
 describe('VotingTrends', () => {
   it('sums up the votes and names the strongest day', async () => {
@@ -81,18 +92,20 @@ describe('VotingTrends', () => {
     expect(out).not.toHaveElement('.VotingTrends-chart');
   });
 
-  it('offers another try when loading failed', async () => {
-    const request = jest.spyOn(app, 'request').mockRejectedValueOnce(new Error('offline'));
-    const out = mq(VotingTrends, { poll: makePoll({ hasEnded: true }) });
+  it('shows one message and another try when loading fails', async () => {
+    let fails = true;
+    const out = await open(() => {
+      if (fails) throw new RequestError(500, '', { url: '' }, new XMLHttpRequest());
 
-    await flush();
-    out.redraw();
-    expect(out).toHaveElement('.VotesModal-error');
+      return [noon('2025-03-01', 3)];
+    });
 
-    request.mockResolvedValue({ data: [noon('2025-03-01', 3)] } as any);
+    expect(out.find('.VotesModal-error')).toHaveLength(1);
+    expect(Object.keys(app.alerts.getActiveAlerts())).toHaveLength(0);
+
+    fails = false;
     out.click('.VotesModal-error .Button');
     await flush();
-    out.redraw();
 
     expect(out).toHaveElement('.VotingTrends-chart');
   });
