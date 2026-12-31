@@ -133,6 +133,7 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
   optionContent(option: PollOption): Mithril.Children {
     const id = option.id()!;
     const expanded = !!this.expanded[id];
+    const count = this.voters[id]?.totalItems ?? option.voteCount();
 
     return (
       <div className="VotesModal-option">
@@ -140,7 +141,7 @@ export default class ListVotersModal<CustomAttrs extends IListVotersModalAttrs =
           <button type="button" className="VotesModal-toggle" aria-expanded={String(expanded)} onclick={() => this.toggle(option)}>
             <Icon name={expanded ? 'fas fa-chevron-up' : 'fas fa-chevron-down'} />
             <span className="VotesModal-answer">{option.answer()}</span>
-            <span className="VotesModal-count">{app.translator.trans('fof-polls.forum.tooltip.votes', { count: option.voteCount() })}</span>
+            <span className="VotesModal-count">{app.translator.trans('fof-polls.forum.tooltip.votes', { count })}</span>
           </button>
         </h3>
         {expanded && this.voterList(this.voters[id])}

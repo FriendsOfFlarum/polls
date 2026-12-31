@@ -7,8 +7,8 @@ import PollVote from '../models/PollVote';
 export default class PollVoterListState extends PaginatedListState<PollVote> {
   public failed: boolean = false;
 
-  constructor(protected option: PollOption) {
-    super({}, 1, 20);
+  constructor(option: PollOption) {
+    super({ filter: { option: option.id()! } }, 1, 20);
   }
 
   get type(): string {
@@ -20,12 +20,27 @@ export default class PollVoterListState extends PaginatedListState<PollVote> {
   protected loadPage(page: number = 1): Promise<ApiResponsePlural<PollVote>> {
     this.failed = false;
 
-    return app.store.find<PollVote[]>(
-      this.type,
-      { filter: { option: this.option.id()! }, page: { offset: this.pageSize! * (page - 1), limit: this.pageSize! } },
-      undefined,
-      { errorHandler: () => {} }
-    );
+    const { include, ...params } = this.requestParams();
+
+    return app.store
+      .find<PollVote[]>(
+        this.type,
+        {
+          ...params,
+          ...(include && { include: [include].flat().join(',') }),
+          page: { ...params.page, offset: this.pageSize! * (page - 1), limit: this.pageSize! },
+        },
+        undefined,
+        { errorHandler: () => {} }
+      )
+      .then((results) => {
+        const meta = results.payload.meta?.page;
+
+        this.pageSize = meta?.limit || this.pageSize;
+        this.totalItems = meta?.total ?? null;
+
+        return results;
+      });
   }
 
   // Core redraws only when a load succeeds.

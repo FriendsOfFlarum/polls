@@ -43,6 +43,10 @@ describe('PollView', () => {
     expect(render({ canEdit: true })).not.toHaveElement('.Poll-controls .fa-poll');
   });
 
+  it('offers no voters on a public poll to someone who may not see them', () => {
+    expect(render({ publicPoll: true, canEdit: true })).not.toHaveElement('.Poll-controls .fa-poll');
+  });
+
   it('tells the reader when the poll has ended', () => {
     const out = render({ hasEnded: true, endDate: '2020-01-01T00:00:00+00:00' });
 
