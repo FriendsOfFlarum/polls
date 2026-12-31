@@ -14,6 +14,7 @@ namespace FoF\Polls\Tests\integration\api;
 use Carbon\Carbon;
 use Flarum\Discussion\Discussion;
 use Flarum\Group\Group;
+use Flarum\Mcp\Api\ResourceExposure;
 use Flarum\Post\Post;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
@@ -112,6 +113,11 @@ class ListPollVotersTest extends TestCase
         return json_decode($body, true);
     }
 
+    private function included(array $body, string $type): array
+    {
+        return array_values(array_filter($body['included'] ?? [], fn (array $resource) => $resource['type'] === $type));
+    }
+
     private function voters(array $page): array
     {
         return array_map('intval', Arr::pluck($page['data'], 'relationships.user.data.id'));
@@ -143,6 +149,7 @@ class ListPollVotersTest extends TestCase
             'results after voting, member'   => [self::MEMBER, 6, 403],
             'results after voting, voter'    => [101, 6, 200],
             'option that does not exist'     => [self::ADMIN, 999, 404],
+            'option too large for a key'     => [self::ADMIN, 9999999999, 404],
         ];
     }
 
@@ -189,6 +196,8 @@ class ListPollVotersTest extends TestCase
             $this->assertCount($count, $page['data']);
             $this->assertSame($hasNext, isset($page['links']['next']));
 
+            $this->assertEqualsCanonicalizing($this->voters($page), array_map('intval', Arr::pluck($this->included($page, 'users'), 'id')));
+
             array_push($voters, ...$this->voters($page));
         }
 
@@ -222,11 +231,26 @@ class ListPollVotersTest extends TestCase
     #[Test]
     public function the_list_of_polls_loads_votes_only_when_asked()
     {
-        $types = fn (array $query) => array_unique(Arr::pluck(json_decode((string) $this->send(
-            $this->request('GET', '/api/polls', ['authenticatedAs' => self::ADMIN])->withQueryParams($query)
-        )->getBody(), true)['included'], 'type'));
+        $votes = fn (array $query) => $this->included(json_decode((string) $this->send(
+            $this->request('GET', '/api/polls', ['authenticatedAs' => 101])->withQueryParams($query)
+        )->getBody(), true), 'poll_votes');
 
-        $this->assertNotContains('poll_votes', $types([]));
-        $this->assertContains('poll_votes', $types(['include' => 'votes']));
+        $own = $votes([]);
+
+        $this->assertNotEmpty($own);
+        $this->assertSame([101], PollVote::query()->findMany(Arr::pluck($own, 'id'))->pluck('user_id')->unique()->values()->all());
+        $this->assertGreaterThan(count($own), count($votes(['include' => 'votes'])));
+    }
+
+    #[Test]
+    public function mcp_clients_are_not_offered_votes()
+    {
+        $this->extension('flarum-oauth-provider', 'flarum-mcp');
+        $container = $this->app()->getContainer();
+
+        $exposed = $container->make(ResourceExposure::class)->exposed(User::query()->findOrFail(self::ADMIN));
+
+        $this->assertArrayHasKey('polls', $exposed);
+        $this->assertArrayNotHasKey('poll_votes', $exposed);
     }
 }
