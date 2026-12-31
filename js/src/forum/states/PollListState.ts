@@ -34,7 +34,7 @@ export default class PollListState<P extends PollListParams = PollListParams> ex
   }
 
   includes(): string[] {
-    return ['options', 'votes'];
+    return ['options'];
   }
 
   sortMap(): Record<string, string> {

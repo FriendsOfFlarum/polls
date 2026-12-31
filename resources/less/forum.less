@@ -326,6 +326,12 @@
 // Voters
 
 .VotesModal {
+  // The modal body has the colour of a plain button.
+  &-showMore,
+  &-error .Button {
+    --button-bg: var(--body-bg);
+  }
+
   &-option + &-option {
     margin-top: 20px;
   }

@@ -11,11 +11,18 @@
 
 namespace FoF\Polls\Api\Resource;
 
+use Flarum\Api\Context;
+use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
 use Flarum\Api\Schema;
+use Flarum\User\User;
+use FoF\Polls\PollOption;
 use FoF\Polls\PollVote;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Tobyz\JsonApiServer\Context as OriginalContext;
+use Tobyz\JsonApiServer\Exception\BadRequestException;
+use Tobyz\JsonApiServer\Pagination\OffsetPagination;
 
 /**
  * @extends Resource\AbstractDatabaseResource<PollVote>
@@ -42,7 +49,42 @@ class PollVoteResource extends Resource\AbstractDatabaseResource
 
     public function endpoints(): array
     {
-        return [];
+        return [
+            // Who may see the voters is a question for the policy of one poll,
+            // so votes are only listed per option.
+            Endpoint\Index::make()
+                ->paginate()
+                ->defaultInclude(['user'])
+                ->eagerLoad('user.groups')
+                ->query(function (Builder $query, OffsetPagination $pagination, Context $context, array $filters): Context {
+                    $actor = $context->getActor();
+                    $option = $this->filteredOption($actor, $filters);
+
+                    $actor->assertCan('seeVoters', $option->poll);
+
+                    $query
+                        ->where('poll_id', $option->poll_id)
+                        ->where('option_id', $option->id)
+                        ->orderBy('id');
+
+                    $pagination->apply($query);
+
+                    return $context->withQuery($query);
+                }),
+        ];
+    }
+
+    protected function filteredOption(User $actor, array $filters): PollOption
+    {
+        $id = filter_var(Arr::get($filters, 'option'), FILTER_VALIDATE_INT);
+
+        if ($id === false) {
+            throw (new BadRequestException('filter[option] must be the ID of a poll option'))->setSource(['parameter' => 'filter[option]']);
+        }
+
+        return PollOption::query()
+            ->whereHas('poll', fn (Builder $query) => $query->whereVisibleTo($actor))
+            ->findOrFail($id);
     }
 
     public function fields(): array

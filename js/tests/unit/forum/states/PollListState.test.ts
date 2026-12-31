@@ -35,7 +35,7 @@ describe('PollListState', () => {
 
     expect(params.sort).toBe('voteCount');
     expect(params.filter).toEqual({ isDraft: '0' });
-    expect(params.include).toBe('options,votes');
+    expect(params.include).toBe('options');
   });
 
   it('carries a search term into the filter', () => {

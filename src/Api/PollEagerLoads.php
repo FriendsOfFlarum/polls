@@ -31,8 +31,7 @@ namespace FoF\Polls\Api;
  * `votes.user` on the poll list), the votes of polls whose voters are hidden
  * are loaded too and then left out of the response. That is one query, only
  * for that include. `votes` alone on the poll list is left to the buffer,
- * which batches that level and skips hidden polls, so the poll directory's
- * default request loads no votes it does not show.
+ * which batches that level and skips hidden polls.
  */
 class PollEagerLoads
 {
