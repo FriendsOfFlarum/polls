@@ -240,6 +240,12 @@ return [
             (new Extend\ApiResource(Api\Resource\PollGroupResource::class))
                 ->endpoint(['index', 'show'], fn ($endpoint) => $endpoint->eagerLoadWhenIncluded(['polls' => ['polls.post.discussion.tags']])),
         ])
+        // flarum/mcp learns the filters of a type from its searcher. Votes have
+        // none and are only listed with a filter, so it could never list them.
+        ->whenExtensionEnabled('flarum-mcp', fn () => [
+            (new \Flarum\Mcp\Extend\Mcp())
+                ->hide('poll_votes'),
+        ])
         // flarum/gdpr
         ->whenExtensionEnabled('flarum-gdpr', fn () => [
             (new Extend\Event())

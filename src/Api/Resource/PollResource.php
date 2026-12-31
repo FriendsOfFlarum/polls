@@ -157,7 +157,7 @@ class PollResource extends Resource\AbstractDatabaseResource
                 ->defaultInclude(['options', 'myVotes', 'myVotes.option']),
             Endpoint\Index::make()
                 ->paginate()
-                ->defaultInclude(['options', 'votes', 'myVotes', 'myVotes.option'])
+                ->defaultInclude(['options', 'myVotes', 'myVotes.option'])
                 // The policies read the viewer's votes for every poll in the
                 // page; see PollEagerLoads for the rest.
                 ->eagerLoad(['myVotes'])

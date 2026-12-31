@@ -32,7 +32,15 @@ describe('PollView', () => {
   });
 
   it('offers a controls menu to someone who may see the voters', () => {
-    expect(render({ publicPoll: true })).toHaveElement('.Poll-controls .Dropdown-toggle');
+    expect(render({ canSeeVoters: true })).toHaveElement('.Poll-controls .Dropdown-toggle');
+  });
+
+  it('offers no voters to an editor who may not see them', () => {
+    expect(render({ canEdit: true })).not.toHaveElement('.Poll-controls .fa-poll');
+  });
+
+  it('offers no voters on a public poll to someone who may not see them', () => {
+    expect(render({ publicPoll: true, canEdit: true })).not.toHaveElement('.Poll-controls .fa-poll');
   });
 
   it('tells the reader when the poll has ended', () => {

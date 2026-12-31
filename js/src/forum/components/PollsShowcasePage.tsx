@@ -42,7 +42,7 @@ export default class PollsShowcasePage extends Page<IPageAttrs, PollListState> {
   }
 
   includeParams(): string[] {
-    return ['options', 'votes', 'myVotes', 'myVotes.option'];
+    return ['options', 'myVotes', 'myVotes.option'];
   }
 
   view(): Mithril.Children {

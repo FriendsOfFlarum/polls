@@ -221,6 +221,9 @@ fof-polls:
       votes: "{count, plural, one {# vote} other {# votes}}"
 
     votes_modal:
+      load_error: The voters could not be loaded.
+      load_more_button: => core.ref.load_more
+      retry_button: Try again
       title: Voters
 
     upload_image:
